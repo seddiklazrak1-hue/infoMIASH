@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Révis'Code
 
-## Getting Started
+Plateforme de révision **Python** (structures de données & algorithmique, L2 MIASHS S3) et **Java POO** (niveau 1), dont les exercices reprennent ceux des TD : mêmes noms de fonctions et de classes, mêmes données, questions de prédiction façon partiel.
 
-First, run the development server:
+- **Cours** façon W3Schools : synthèse, aide-mémoire, schéma mémoire & pièges, exemple exécutable, check-up de 3 questions.
+- **Arène** façon LeetCode : énoncé / éditeur Monaco, « Exécuter les exemples » (tests visibles) et « Soumettre » (tests cachés compris), console entrée / attendu / obtenu, indices progressifs, solution.
+- **Mode Papier** global : pas d'exécution, de coloration ni de complétion ; exercices de traçage mémoire et de débogage statique, correction pas à pas.
+- **Répétition espacée** (Leitner 1 → 2 → 4 → 8 → 16 → 32 jours), statuts Non vu / À revoir / Maîtrisé, notes personnelles, export/import JSON.
+- **Cmd/Ctrl + K** : aide-mémoire (dict.get, slicing, StringBuilder, ArrayList, HashMap, Math…). Thème sombre/clair.
+
+## Lancer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://127.0.0.1:3200
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Prérequis pour Java : un JDK 11+ (`javac` et `java` dans le PATH). Python tourne entièrement dans le navigateur (Pyodide, chargé depuis le CDN jsDelivr à la première exécution, ~10 s).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Contenu
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Parcours | Modules | Source |
+|---|---|---|
+| Python | 5 chapitres, 27 exercices | TD2 → TD6 (mutabilité, set/dict, matrices creuses, récursivité & DP, fichiers/graphes) |
+| Java | 6 chapitres, 26 exercices | TD 1 → TD 8 + défis type annales (crible, NombreComplexe, parseur de relevés) |
 
-## Learn More
+Chaque module suit le schéma de `src/lib/types.ts` (`Module` → `lesson` + `exercises[]`, chaque exercice avec `testCases` visibles/cachés et éventuellement `paperTasks`). Le contenu est dans `src/content/python/*.ts` et `src/content/java/*.ts`, déclaré dans `src/content/index.ts`.
 
-To learn more about Next.js, take a look at the following resources:
+Format des tests :
+- **Python** : `input` est une expression évaluée après le code de l'élève ; `expectedOutput` une expression Python (ou `raises NomErreur`).
+- **Java** : `input` est une expression (`Classe.methode(...)`) ou un bloc d'instructions terminé par `return …;` ; `expectedOutput` est l'affichage attendu (ou `throws NomException`). Les appels statiques sont toujours qualifiés par le nom de la classe.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Vérifier le contenu
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run verify:content            # tout
+npm run verify:content -- java    # filtre sur l'id du module
+```
 
-## Deploy on Vercel
+Pour chaque module : index des quiz valides, exemples du cours exécutables, ≥ 1 test visible et ≥ 1 caché par exercice, **la solution passe 100 % des tests** et **le squelette de départ ne les passe pas**.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Architecture
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `public/py/worker.js` + `public/py/harness.py` : Web Worker *module* Pyodide ; comptage des appels et des lignes exécutées (`sys.settrace`), garde-fou boucle infinie, délai de 15 s (le worker est tué puis recréé).
+- `src/lib/java/` : génération d'un `__Runner.java` (une méthode par test, formatage stable des tableaux, collections, maps, doubles), compilation et exécution ; route `POST /api/java`.
+- `src/lib/progress.ts` : progression dans `localStorage` (`reviscode:progress:v1`).
+
+### Moteur Java et sécurité
+
+`JAVA_RUNNER` choisit le moteur :
+
+| Valeur | Comportement |
+|---|---|
+| `local` (défaut en développement) | `javac`/`java` sur la machine, dossier temporaire, délais (compilation 20 s, exécution 10 s), `-Xmx256m`. **Pas de bac à sable** : c'est pourquoi le serveur n'écoute que sur 127.0.0.1. |
+| `piston` | API [Piston](https://github.com/engineer-man/piston) isolée : `PISTON_URL`, `PISTON_TOKEN`, `PISTON_JAVA_VERSION`. À utiliser pour tout déploiement. |
+| non défini en production | exécution Java désactivée. |
+
+Ne déployez jamais l'app publiquement avec `JAVA_RUNNER=local`.
