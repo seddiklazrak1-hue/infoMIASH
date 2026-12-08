@@ -1,26 +1,159 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Thème clair */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --elev: #f1f1f3;
+  --border: #e4e4e8;
+  --fg: #16171a;
+  --muted: #6b6f78;
+  --accent: #5e6ad2;
+  --accent-fg: #ffffff;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --bad: #e11d48;
+  --py: #3776ab;
+  --java: #e76f00;
+  color-scheme: light;
+}
+
+/* Thème sombre (par défaut) */
+.dark {
+  --bg: #0c0d10;
+  --panel: #131418;
+  --elev: #1a1c21;
+  --border: #25272e;
+  --fg: #e7e8eb;
+  --muted: #8c909a;
+  --accent: #7b83eb;
+  --accent-fg: #0c0d10;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --py: #6aa6e0;
+  --java: #fb923c;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-elev: var(--elev);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-py: var(--py);
+  --color-java: var(--java);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Barres de défilement discrètes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Contenu Markdown des cours et énoncés */
+.prose-rc {
+  line-height: 1.7;
+  font-size: 0.95rem;
+}
+.prose-rc > * + * {
+  margin-top: 0.85em;
+}
+.prose-rc h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-top: 1.8em;
+  letter-spacing: -0.01em;
+}
+.prose-rc h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 1.4em;
+}
+.prose-rc ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+.prose-rc ol {
+  list-style: decimal;
+  padding-left: 1.3em;
+}
+.prose-rc li + li {
+  margin-top: 0.25em;
+}
+.prose-rc a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-rc strong {
+  font-weight: 600;
+}
+.prose-rc :not(pre) > code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+}
+.prose-rc pre {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.8em 1em;
+  overflow-x: auto;
+}
+.prose-rc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.prose-rc th,
+.prose-rc td {
+  border: 1px solid var(--border);
+  padding: 0.4em 0.65em;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-rc th {
+  background: var(--elev);
+  font-weight: 600;
+}
+.prose-rc blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 0.2em 0 0.2em 0.9em;
+  color: var(--muted);
+}
+.prose-rc .katex {
+  font-size: 1.02em;
 }
