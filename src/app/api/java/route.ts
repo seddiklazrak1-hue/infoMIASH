@@ -4,6 +4,8 @@ import { execute, type Execution } from "@/lib/server/execute";
 import { exclusive, fail, readBody } from "@/lib/server/http";
 import type { TestCase } from "@/lib/types";
 
+export const maxDuration = 90;
+
 function isTest(t: unknown): t is TestCase {
   const x = t as TestCase | null;
   return typeof x?.input === "string" && typeof x.expectedOutput === "string";

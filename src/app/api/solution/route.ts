@@ -10,6 +10,6 @@ export async function POST(request: Request) {
   const found = getExercise(String(body.moduleId), String(body.exerciseId));
   if (!found) return fail(404, "Exercice inconnu.");
   const user = await currentUser();
-  if (user) markSolutionSeen(user.id, `${found.module.id}/${found.exercise.id}`);
+  if (user) await markSolutionSeen(user.id, `${found.module.id}/${found.exercise.id}`);
   return Response.json({ solution: found.exercise.solutionCode });
 }

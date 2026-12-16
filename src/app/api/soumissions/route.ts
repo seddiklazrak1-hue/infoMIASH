@@ -1,13 +1,16 @@
 import { getExercise } from "@/content";
-import type { Award } from "@/lib/points";
+import { type Award, isCounted, isPassed } from "@/lib/points";
 import { currentUser } from "@/lib/server/auth";
 import { recordAttempt } from "@/lib/server/db";
 import { execute } from "@/lib/server/execute";
 import { exclusive, fail, readBody } from "@/lib/server/http";
 import type { TestRunOutput } from "@/lib/types";
 
+export const maxDuration = 90;
+
 export interface SubmissionReply {
-  output: TestRunOutput;
+  /** null : échec constaté par le navigateur, qui a déjà le détail. */
+  output: TestRunOutput | null;
   /** null : soumission non comptée (code qui ne compile pas, panne). */
   award: Award | null;
 }
@@ -24,6 +27,12 @@ export async function POST(request: Request) {
   if (typeof code !== "string" || code.length > 100_000) return fail(400, "Code manquant ou trop long.");
   const { module, exercise } = found;
 
+  const key = `${module.id}/${exercise.id}`;
+
+  // Python : un échec constaté dans le navigateur est noté sans rejouer le code (le déclarer à tort
+  // ne peut que coûter des points). Une réussite est toujours revérifiée ci-dessous.
+  if (body.failed === true && module.language === "python") return Response.json({ output: null, award: await recordAttempt(user.id, key, false) } satisfies SubmissionReply);
+
   return exclusive(user.id, async () => {
     let output: TestRunOutput;
     try {
@@ -36,10 +45,8 @@ export async function POST(request: Request) {
       console.error("exécution impossible :", e);
       return fail(503, `Correction indisponible : ${(e as Error).message}`);
     }
-    // Un code qui ne se lance pas (syntaxe, compilation) n'est pas un essai raté.
-    const counted = !output.infra && (output.results.length > 0 || !!output.fatal?.startsWith("Délai"));
-    const passed = !output.fatal && output.results.length === exercise.testCases.length && output.results.every((r) => r.passed);
-    const award = counted ? recordAttempt(user.id, `${module.id}/${exercise.id}`, passed) : null;
+    const passed = isPassed(output, exercise.testCases.length);
+    const award = isCounted(output) ? await recordAttempt(user.id, key, passed) : null;
     return Response.json({ output, award } satisfies SubmissionReply);
   });
 }

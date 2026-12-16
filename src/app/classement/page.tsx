@@ -24,9 +24,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/clas
   const week = (await searchParams).periode === "semaine";
   const user = await currentUser();
   const since = week ? new Date().getTime() - WEEK : 0;
-  const rows = ranking(since);
-  const count = players(since);
-  const me = user ? rowOf(user.id, since) : undefined;
+  const [rows, count, me] = await Promise.all([ranking(since), players(since), user ? rowOf(user.id, since) : undefined]);
   const rest = rows.slice(3);
 
   return (

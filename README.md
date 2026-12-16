@@ -81,10 +81,10 @@ Au-delà de 600 étapes, seuls le début et la fin sont gardés. Après une modi
 
 ## Comptes, points et classement
 
-Barème (`src/lib/points.ts`) : 5 points au premier essai, 3 au deuxième, 1 ensuite ; une seule fois par exercice, et 0 si la solution a été affichée avant. Connecté, « Soumettre » envoie le code à `/api/soumissions` : **le serveur rejoue tous les tests** et lui seul attribue les points. Sans compte, tout reste utilisable en Python, sans points.
+Barème (`src/lib/points.ts`) : 5 points au premier essai, 3 au deuxième, 1 ensuite ; une seule fois par exercice, et 0 si la solution a été affichée avant. **Le serveur revérifie chaque réussite** (`/api/soumissions`) et lui seul attribue les points. Sans compte, tout reste utilisable en Python, sans points.
 
-- Base SQLite (module `node:sqlite`) : `data/reviscode.db`, ou `DATA_DIR`. Tout est dans `src/lib/server/db.ts`.
-- Comptes : pseudo et mot de passe (scrypt), session par cookie. Gestion : `node scripts/admin.ts liste | mot-de-passe <pseudo> | supprimer <pseudo> | sauvegarde`.
-- Exécution du code : `src/lib/server/execute.ts`. En local, directement sur votre machine ; en ligne, dans le conteneur `runner`.
+- Base (`src/lib/server/db.ts`) : SQLite, dans `data/reviscode.db` en local, sur Turso en ligne.
+- Comptes : pseudo et mot de passe (scrypt), session par cookie. Gestion : `npm run admin -- liste`.
+- Exécution du code (`src/lib/server/execute.ts`) : sur votre machine en local ; en ligne, dans une machine jetable sans réseau (Vercel Sandbox), préparée et contrôlée par `scripts/prepare-sandbox.ts` à chaque déploiement.
 
-Mise en ligne : [DEPLOIEMENT.md](DEPLOIEMENT.md).
+Mise en ligne : [MISE-EN-LIGNE.md](MISE-EN-LIGNE.md) (Vercel). Pour un serveur à soi, avec Docker : [DEPLOIEMENT.md](DEPLOIEMENT.md).

@@ -1,11 +1,14 @@
 // Vérifie que le code des élèves est bien isolé. À lancer sur le serveur avant d'ouvrir le site :
 //   docker compose exec runner node runner/check.ts
+// Aussi lancé pendant chaque préparation d'image Vercel Sandbox, avec --jetable : la machine est
+// détruite après une exécution, donc écrire dans ses dossiers temporaires est sans conséquence.
 // Le moindre ✗ doit être corrigé avant d'accueillir du monde.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { executeHere } from "../src/lib/server/execute.ts";
 import type { RunOutput, TestRunOutput, TraceOutput } from "../src/lib/types.ts";
 
+const disposable = process.argv.includes("--jetable");
 let failures = 0;
 function report(name: string, ok: boolean, info: unknown = "") {
   if (!ok) failures++;
@@ -30,9 +33,11 @@ const uid = Number(await python("import os\nreturn os.getuid()"));
 report("utilisateur jetable", uid >= 20000, `uid ${uid}`);
 const net = await python('import socket\nsocket.create_connection(("1.1.1.1", 53), 3)\nreturn "connecté"');
 report("aucun accès à Internet", !net.includes("connecté"), net);
-const sock = await python(`import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect(${JSON.stringify(process.env.RUNNER_SOCKET ?? "/run/reviscode/runner.sock")})\nreturn "connecté"`);
-report("service d'exécution hors de portée", /PermissionError/.test(sock), sock);
-for (const dir of ["/", "/tmp", "/app", "/dev/shm", "/var/tmp", "/run/reviscode"]) {
+if (!disposable) {
+  const sock = await python(`import socket\ns = socket.socket(socket.AF_UNIX)\ns.connect(${JSON.stringify(process.env.RUNNER_SOCKET ?? "/run/reviscode/runner.sock")})\nreturn "connecté"`);
+  report("service d'exécution hors de portée", /PermissionError/.test(sock), sock);
+}
+for (const dir of disposable ? ["/", "/etc", process.cwd()] : ["/", "/tmp", "/app", "/dev/shm", "/var/tmp", "/run/reviscode"]) {
   const w = await python(`open(${JSON.stringify(dir + "/rc-essai")}, "w").close()\nimport os\nos.remove(${JSON.stringify(dir + "/rc-essai")})\nreturn "écrit"`);
   report(`écriture impossible dans ${dir}`, !w.includes("écrit"), w);
 }

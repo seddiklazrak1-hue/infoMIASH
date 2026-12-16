@@ -1,3 +1,5 @@
+import { lock, tooMany, unlock } from "./db";
+
 // Outils communs aux routes : origine, lecture du corps, limites de fréquence.
 
 export const fail = (status: number, error: string) => Response.json({ error }, { status });
@@ -25,29 +27,15 @@ export async function readBody(request: Request): Promise<Record<string, unknown
 /** Adresse ajoutée par le proxy (Caddy) ; la dernière est la seule fiable. */
 export const clientIp = (request: Request) => request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "local";
 
-const hits = new Map<string, number[]>();
-
-/** Vrai si `key` a déjà atteint `max` passages pendant la fenêtre. */
-export function tooMany(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now();
-  if (hits.size > 10_000) for (const [k, v] of hits) if (v.at(-1)! < now - 3_600_000) hits.delete(k);
-  const recent = (hits.get(key) ?? []).filter((t) => t > now - windowMs);
-  if (recent.length >= max) return true;
-  recent.push(now);
-  hits.set(key, recent);
-  return false;
-}
-
-const busy = new Set<number>();
-
-/** Une seule exécution à la fois par compte, pour qu'un élève ne bloque pas les autres. */
+/** Une seule exécution à la fois par compte, pour qu'un élève ne bloque pas les autres ni n'épuise le quota commun. */
 export async function exclusive(userId: number, fn: () => Promise<Response>): Promise<Response> {
-  if (busy.has(userId)) return fail(429, "Une exécution est déjà en cours : attendez son résultat.");
-  if (tooMany(`exec:${userId}`, 40, 60_000)) return fail(429, "Trop d'exécutions en une minute : faites une petite pause.");
-  busy.add(userId);
+  const key = `exec:${userId}`;
+  if (!(await lock(key, 90_000))) return fail(429, "Une exécution est déjà en cours : attendez son résultat.");
   try {
+    if (await tooMany(`${key}:minute`, 20, 60_000)) return fail(429, "Trop d'exécutions en une minute : faites une petite pause.");
+    if (await tooMany(`${key}:jour`, 100, 86_400_000)) return fail(429, "Vous avez atteint la limite d'exécutions de la journée : revenez demain.");
     return await fn();
   } finally {
-    busy.delete(userId);
+    await unlock(key);
   }
 }

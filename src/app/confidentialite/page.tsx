@@ -29,7 +29,7 @@ export default async function Page() {
       <section>
         <h2>Effacer vos données</h2>
         <p>
-          « Supprimer mon compte », dans la page Mon compte, efface immédiatement le compte et les points ; les sauvegardes de sécurité disparaissent au bout de 14 jours au plus.
+          « Supprimer mon compte », dans la page Mon compte, efface immédiatement le compte et les points ; une copie peut subsister quelque temps dans les sauvegardes techniques.
           {contact ? ` Pour toute question ou demande d’accès : ${contact}.` : ""} Vous pouvez aussi adresser une réclamation à la CNIL.
         </p>
       </section>

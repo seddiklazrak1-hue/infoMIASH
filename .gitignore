@@ -43,3 +43,6 @@ next-env.d.ts
 
 # base de données locale (comptes des élèves)
 /data/
+
+# identifiant de l'image Vercel Sandbox, écrit pendant le déploiement
+/.sandbox-snapshot

@@ -31,7 +31,7 @@ import {
 } from "@/lib/progress";
 import type { SubmissionReply } from "@/app/api/soumissions/route";
 import { api, refreshAccount, useAccount } from "@/lib/account";
-import { pointsFor } from "@/lib/points";
+import { type Award, isCounted, isPassed, pointsFor } from "@/lib/points";
 import { runTests } from "@/lib/run";
 import type { Language, PublicExercise, TestResult } from "@/lib/types";
 import { CodeEditor } from "./CodeEditor";
@@ -118,19 +118,26 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
         : language === "java"
           ? "Compilation (javac) et exécution…"
           : "Exécution des tests…";
-    const graded = submit && !!account; // connecté : c'est le serveur qui corrige et donne les points
-    setConsoleState({ kind: "running", label: graded ? "Correction sur le serveur…" : label });
+    const graded = submit && !!account; // connecté : le serveur donne les points
+    setConsoleState({ kind: "running", label: graded && language === "java" ? "Compilation et correction sur le serveur…" : label });
     setRan({ code, tests });
-    let reply: SubmissionReply;
-    if (graded) {
+    // Python tourne toujours d'abord ici ; le serveur revérifie les réussites, et corrige tout le Java.
+    let output = graded && language === "java" ? null : await runTests(language, code, tests, exercise.setupFiles);
+    let award: Award | null = null;
+    if (graded && (!output || isCounted(output))) {
+      const failed = !!output && !isPassed(output, tests.length);
+      if (output && !failed) setConsoleState({ kind: "running", label: "Réussi ici ! Vérification par le serveur…" });
       try {
-        reply = await api<SubmissionReply>("/api/soumissions", { moduleId, exerciseId: exercise.id, code });
+        const reply = await api<SubmissionReply>("/api/soumissions", { moduleId, exerciseId: exercise.id, code, failed });
+        award = reply.award;
+        output = reply.output ?? output;
       } catch (e) {
-        reply = { output: { fatal: (e as Error).message, results: [], totalMs: 0, infra: true }, award: null };
+        // Un échec reste affiché même si le serveur ne répond pas.
+        if (!failed) output = { fatal: (e as Error).message, results: [], totalMs: 0, infra: true };
       }
       refreshAccount();
-    } else reply = { output: await runTests(language, code, tests, exercise.setupFiles), award: null };
-    const { output, award } = reply;
+    }
+    if (!output) return;
     setConsoleState({ kind: "tests", submit, output, award, visitor: account === null });
     if (submit && !output.infra) {
       const ok = !output.fatal && output.results.length > 0 && output.results.every((r) => r.passed);

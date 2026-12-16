@@ -1,6 +1,8 @@
-# Mettre Révis'Code en ligne
+# Mettre Révis'Code en ligne sur son propre serveur
 
-Trois conteneurs : **caddy** (HTTPS automatique), **web** (le site et la base SQLite) et **runner** (exécute le code des élèves, sans réseau). Un hébergement « statique » ou Vercel ne convient pas : il faut un serveur capable de lancer Java et Docker.
+> Variante non retenue pour l'instant, et jamais testée sur un vrai serveur. Le site est hébergé sur Vercel : voir [MISE-EN-LIGNE.md](MISE-EN-LIGNE.md).
+
+Trois conteneurs : **caddy** (HTTPS automatique), **web** (le site et la base SQLite) et **runner** (exécute le code des élèves, sans réseau). Il faut un serveur capable de lancer Docker.
 
 ## 1. Ce qu'il vous faut
 
@@ -57,7 +59,11 @@ Mettre à jour le site :
 git pull && docker compose up -d --build
 ```
 
-La base est sauvegardée chaque jour dans `/data/sauvegardes` (14 jours gardés), mais **sur le même serveur**. Copiez-la régulièrement ailleurs :
+Sauvegarder les comptes et les points, puis copier la sauvegarde hors du serveur (à faire régulièrement) :
+
+```bash
+docker compose exec web node scripts/admin.ts sauvegarde
+```
 
 ```bash
 docker compose cp web:/data/sauvegardes ./sauvegardes

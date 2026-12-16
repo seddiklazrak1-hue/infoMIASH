@@ -1,6 +1,7 @@
 // Toutes les exécutions de code passent par ici.
-//  - en ligne  : envoyées au conteneur isolé « runner » par une socket Unix (RUNNER_SOCKET) ;
-//  - en local  : lancées directement sur la machine de développement.
+//  - sur Vercel : dans une machine jetable (SANDBOX_SNAPSHOT, voir sandbox.ts) ;
+//  - sur un serveur : dans le conteneur isolé « runner », par une socket Unix (RUNNER_SOCKET) ;
+//  - en local : lancées directement sur la machine de développement.
 
 import { request } from "node:http";
 import { runJava, testJava, traceJava } from "../java/engine.ts";
@@ -51,8 +52,13 @@ function viaSocket(socketPath: string, e: Execution): Promise<unknown> {
 }
 
 export async function execute<E extends Execution>(e: E): Promise<Output<E["kind"]>> {
+  const snapshot = process.env.SANDBOX_SNAPSHOT; // fixé à la construction (next.config.ts)
+  if (snapshot) {
+    const { viaSandbox } = await import("./sandbox.ts");
+    return (await viaSandbox(snapshot, e)) as Output<E["kind"]>;
+  }
   const socket = process.env.RUNNER_SOCKET;
   if (!socket && process.env.NODE_ENV === "production" && process.env.ALLOW_UNSAFE_RUNNER !== "1")
-    throw new Error("Aucun service d'exécution isolé n'est configuré (RUNNER_SOCKET).");
+    throw new Error("Aucun service d'exécution isolé n'est configuré (SANDBOX_SNAPSHOT ou RUNNER_SOCKET).");
   return (await (socket ? viaSocket(socket, e) : executeHere(e))) as Output<E["kind"]>;
 }
