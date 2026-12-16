@@ -93,6 +93,9 @@ export interface Exercise {
   tags?: string[];
 }
 
+/** Exercice envoyé au navigateur : la solution se demande au serveur. */
+export type PublicExercise = Omit<Exercise, "solutionCode">;
+
 export interface Module {
   id: string;
   language: Language;
@@ -139,4 +142,35 @@ export interface TestRunOutput {
   totalMs: number;
   /** Panne de l'environnement (runner indisponible) : ne compte pas comme une tentative. */
   infra?: boolean;
+}
+
+// ---- Exécution enregistrée pas à pas (animation 3D de la mémoire) ----
+
+/** Valeur simple (texte affichable) ou référence vers un objet du tas. */
+export type TraceVal = ["v", string] | ["r", string];
+
+export type HeapObject =
+  | { k: "list" | "tuple" | "set"; n: string; items: TraceVal[]; more: number }
+  | { k: "dict" | "obj"; n: string; items: [string, TraceVal][]; more: number };
+
+export interface TraceStep {
+  /** Ligne qui vient d'être exécutée (0 = étape finale « résultat »). */
+  line: number;
+  ev: "call" | "line" | "return" | "error" | "end";
+  fn: string;
+  frames: { fn: string; vars: [string, TraceVal][] }[];
+  heap: Record<string, HeapObject>;
+  ret?: TraceVal;
+  msg?: string;
+  /** Fin de la sortie standard (Python). */
+  out?: string;
+  /** Nombre d'étapes masquées juste avant celle-ci (programme trop long). */
+  gap?: number;
+}
+
+export interface TraceOutput {
+  steps: TraceStep[];
+  error: string | null;
+  /** Interrompu avant la fin : boucle infinie probable. */
+  stopped: boolean;
 }

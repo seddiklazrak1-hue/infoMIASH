@@ -9,24 +9,40 @@ const mod: Module = {
   tagline: "TD3 Ex. 1 & TD6 : mutation vs réaffectation, tuples immuables, fonctions pures ou à effet de bord.",
   lesson: {
     summaryMarkdown: md`
-## Une variable est un nom, pas une boîte
+Ce chapitre explique **ce qui arrive à une liste ou à un dictionnaire quand on le passe à une fonction**, la question centrale du TD6.
+Les quatre exercices de l'arène reprennent chaque section : bonus sur un bulletin, moyenne et séparation, registres d'absences, positions en tuples.
+
+## 1. Une variable est un nom, pas une boîte
 
 En Python, une variable **nomme un objet**. \`m = l\` ne copie rien : on obtient **deux noms pour le même objet**.
-Passer un argument à une fonction fait la même chose : le paramètre est un **nouveau nom pour l'objet de l'appelant**.
 
-Il faut donc distinguer deux opérations :
+\`\`\`python-run
+l = [1, 2, 3]
+m = l              # m et l désignent LA MÊME liste
+m.append(4)
+print(l)           # [1, 2, 3, 4] : l « voit » la modification
 
-| | Exemple | Effet |
+c = l.copy()       # une vraie copie : un nouvel objet
+c.append(5)
+print(l, c)        # l n'a pas bougé
+\`\`\`
+
+Passer un argument à une fonction fait la même chose : **le paramètre est un nouveau nom pour l'objet de l'appelant**.
+Tout dépend alors de ce que la fonction fait avec ce nom.
+
+## 2. Mutation ou réaffectation ?
+
+| | Exemples | Effet |
 |---|---|---|
-| **Mutation** (en place) | \`x.append(4)\`, \`x[1] = 3\`, \`d[k] = v\`, \`s.add(5)\` | modifie l'objet : **visible par tous les noms** qui le désignent |
-| **Réaffectation** | \`x = 3\`, \`x = x + [4]\` | fait pointer le nom \`x\` vers **un autre objet** ; l'ancien objet n'est pas touché |
+| **Mutation** (en place) | \`x.append(4)\`, \`x[1] = 3\`, \`d[k] = v\`, \`s.add(5)\` | modifie l'objet : **visible par tous les noms** qui le désignent, donc par l'appelant |
+| **Réaffectation** | \`x = 3\`, \`x = x + [4]\` | fait pointer le nom \`x\` vers **un autre objet** ; l'objet de l'appelant n'est pas touché |
 
 \`\`\`python-run
 def f(x):
-    x[1] = 3          # mutation : l'objet liste est modifié
+    x[1] = 3          # mutation : l'objet liste de l'appelant est modifié
 
 def g(x):
-    x = 3             # réaffectation du nom local x
+    x = 3             # réaffectation du nom local x : sans effet dehors
 
 l = [1, 2, 3]
 f(l)
@@ -37,58 +53,150 @@ g(n)
 print(n)              # 4
 \`\`\`
 
-## Modifiables ou immuables ?
+**À manipuler** : les flèches montrent quel objet chaque variable désigne. Dans « Muter ou réaffecter », comparez ce qui arrive à \`l\` après \`f(l)\`, puis après \`g(l)\`.
 
-- **Modifiables (mutables)** : \`list\`, \`dict\`, \`set\` — risque d'**effet de bord** dans une fonction.
-- **Immuables** : \`int\`, \`float\`, \`bool\`, \`str\`, \`tuple\` — impossible de les modifier élément par élément.
+\`\`\`viz
+memoire
+\`\`\`
 
-\`t[2] = 4\` sur un tuple lève \`TypeError: 'tuple' object does not support item assignment\`.
-De même \`s[3] = 'a'\` sur une chaîne : on **construit une nouvelle chaîne** (slicing, \`replace\`, \`join\`…).
+Une fonction qui **mute** son argument a un **effet de bord** : après l'appel, l'appelant ne retrouve pas son objet comme avant.
 
-Un tuple est **hachable** si tous ses éléments le sont : il peut être **clé de dictionnaire** ou **élément d'un ensemble**
-(coordonnées \`(i, j)\`, dates…). Une liste, jamais : \`{[1, 2]}\` → \`TypeError: unhashable type: 'list'\`.
+## 3. Fonction pure (\`_new\`) ou fonction en place (\`_inplace\`)
 
-## Fonction pure ou fonction « en place » ?
+Le TD6 écrit chaque traitement en deux versions :
 
-Le TD6 compare deux politiques :
+| | Version \`_new\` (pure) | Version \`_inplace\` (impure) |
+|---|---|---|
+| L'argument | n'est **pas** modifié | est **muté** |
+| Le résultat | un **nouvel** objet, **retourné** | rien : la fonction renvoie \`None\` |
+| Comme… | \`sorted(l)\`, \`l + [x]\` | \`l.sort()\`, \`l.append(x)\` |
 
-- **Version \`_new\` (pure)** : on construit un **nouvel** objet et on le **retourne** ; l'argument n'est pas modifié.
-- **Version \`_inplace\` (impure)** : on **mute** l'argument et on ne retourne rien (\`None\`), comme \`list.sort()\`.
+**Sur une liste :**
 
 \`\`\`python-run
 def ajoute_absence_new(registre, nom):
-    return registre + [nom]          # + crée une nouvelle liste
+    return registre + [nom]          # + construit une nouvelle liste
 
 def ajoute_absence_inplace(registre, nom):
-    registre.append(nom)             # mutation, renvoie None
+    registre.append(nom)             # mutation ; pas de return → None
 
 r = ["Alice"]
 r2 = ajoute_absence_new(r, "Bob")
-print(r, r2)                         # ['Alice'] ['Alice', 'Bob']
-print(ajoute_absence_inplace(r, "Bob"), r)   # None ['Alice', 'Bob']
+print(r, r2)                                   # ['Alice'] ['Alice', 'Bob']
+print(ajoute_absence_inplace(r, "Bob"), r)     # None ['Alice', 'Bob']
 \`\`\`
 
-Pour éviter un effet de bord involontaire : travailler sur une **copie** (\`l.copy()\`, \`list(l)\`, \`dict(d)\`) ou utiliser des types immuables.
+**Sur un dictionnaire**, même logique. La version \`_new\` remplit un **dictionnaire vide** (schéma canonique : créer → parcourir → remplir → retourner) ;
+la version \`_inplace\` réécrit les valeurs du dictionnaire reçu. Modifier les **valeurs** pendant qu'on parcourt les clés est permis
+(ajouter ou supprimer des **clés** pendant le parcours, non).
 
-## Retours multiples = un tuple
+\`\`\`python-run
+def double_new(d):
+    res = {}
+    for cle, val in d.items():
+        res[cle] = val * 2
+    return res
 
-\`return admis, non_admis\` renvoie **un tuple** ; on le déballe avec \`a, b = f(...)\`.
+def double_inplace(d):
+    for cle in d:
+        d[cle] = d[cle] * 2
+
+d = {"a": 1, "b": 5}
+print(double_new(d), d)       # nouveau dict ; d intact
+double_inplace(d)
+print(d)                      # d modifié
+\`\`\`
+
+> **À pratiquer →** [Bulletin : ajouter un bonus (new vs inplace)](exo:bonus-new-inplace) · [Groupes et registres d'absences](exo:groupes-registres)
+
+## 4. Petites opérations en place sur les listes
+
+\`\`\`python-run
+L = ["Alice", "Bob", "Chloé"]
+
+L[0], L[2] = L[2], L[0]          # échange de deux cases en UNE ligne (mutation)
+print(L)
+
+nom = "Dan"
+if nom not in L:                 # n'ajouter que si absent
+    L.append(nom)
+print(L)
+
+registre = ["Bob", "Alice", "Bob", "Bob"]
+print(registre.count("Bob"))     # nombre d'apparitions : 3
+\`\`\`
+
+**Paramètre par défaut.** \`def sanction(registre, nom, seuil=3):\` : si l'appelant ne donne pas \`seuil\`, il vaut \`3\`.
+\`sanction(r, "Bob")\` et \`sanction(r, "Bob", 5)\` sont tous deux valides. Une fonction peut **renvoyer directement une comparaison** :
+\`return registre.count(nom) >= seuil\` renvoie \`True\` ou \`False\`.
+
+> **À pratiquer →** [Groupes et registres d'absences](exo:groupes-registres) (\`swap_in_list\`, \`ajoute_si_absent\`, \`sanction\`)
+
+## 5. Moyenne et retours multiples
+
+\`sum(d.values())\` additionne les valeurs d'un dictionnaire, \`len(d)\` donne le nombre de paires. Sur un dictionnaire **vide**, la division lèverait \`ZeroDivisionError\` :
+on traite ce cas **avant** (le TD demande de renvoyer \`None\`).
+
+Pour « renvoyer deux listes », on écrit \`return admis, non_admis\` : Python renvoie **un tuple**, que l'appelant **déballe**.
+
+\`\`\`python-run
+def moyenne(notes):
+    if len(notes) == 0:
+        return None
+    return sum(notes.values()) / len(notes)
+
+def min_max(notes):
+    valeurs = list(notes.values())
+    return min(valeurs), max(valeurs)      # un tuple de deux éléments
+
+notes = {"Alice": 15, "Bob": 8, "Chloé": 12}
+print(moyenne(notes), moyenne({}))
+bas, haut = min_max(notes)                 # déballage
+print(bas, haut, min_max(notes))
+\`\`\`
+
+> **À pratiquer →** [Moyenne et séparation admis / non admis](exo:moyenne-separe)
+
+## 6. Tuples : immuables, donc utilisables comme clés ou éléments d'ensemble
+
+- **Modifiables (mutables)** : \`list\`, \`dict\`, \`set\` — risque d'effet de bord.
+- **Immuables** : \`int\`, \`float\`, \`bool\`, \`str\`, \`tuple\` — \`t[0] = 4\` lève \`TypeError\`.
+
+Seuls les objets immuables sont **hachables** : ils peuvent être **clé de dictionnaire** ou **élément d'un ensemble**.
+Une position \`[ligne, colonne]\` stockée en liste ne peut donc pas entrer dans un \`set\` : on la convertit avec \`tuple(...)\`.
+
+\`\`\`python-run
+p = [2, 3]
+# {p}                         # TypeError: unhashable type: 'list'
+cases = set()
+cases.add(tuple(p))           # (2, 3) est hachable
+cases.add((2, 3))             # doublon : ignoré
+print(cases)
+
+ligne, colonne = (2, 3)       # déballage d'un tuple
+nouvelle = (ligne + 1, colonne - 1)   # on ne modifie pas un tuple : on en crée un autre
+print(nouvelle)
+\`\`\`
+
+> **À pratiquer →** [Tuples hachables : positions uniques](exo:tuples-ensembles)
 `,
     cheatSheetTable: {
-      caption: "Mutation ou nouvel objet ?",
+      caption: "Mutation ou nouvel objet ? (ce qu'utilisent les exercices)",
       headers: ["Écriture", "Type", "Mute l'objet ?", "Renvoie"],
       rows: [
-        ["l.append(x) / l.extend(t)", "list", "Oui", "None"],
-        ["l.sort()", "list", "Oui", "None"],
-        ["sorted(l)", "list", "Non", "nouvelle liste"],
+        ["m = l", "tous", "Non (2e nom)", "—"],
+        ["l.copy() / dict(d)", "list / dict", "Non", "une copie"],
+        ["l.append(x)", "list", "Oui", "None"],
         ["l + [x]", "list", "Non", "nouvelle liste"],
-        ["l[i], l[j] = l[j], l[i]", "list", "Oui (échange)", "—"],
-        ["d[k] = v / d.pop(k)", "dict", "Oui", "— / la valeur"],
-        ["{**d, k: v} / dict(d)", "dict", "Non", "nouveau dict"],
-        ["s.add(x) / s.discard(x)", "set", "Oui", "None"],
-        ["s | t / s & t", "set", "Non", "nouvel ensemble"],
+        ["l.sort() / sorted(l)", "list", "Oui / Non", "None / nouvelle liste"],
+        ["L[i], L[j] = L[j], L[i]", "list", "Oui (échange)", "—"],
+        ["x not in L / L.count(x)", "list", "Non", "bool / int"],
+        ["d[k] = v", "dict", "Oui", "—"],
+        ["sum(d.values()) / len(d)", "dict", "Non", "somme / taille"],
+        ["return a, b  →  x, y = f()", "tuple", "—", "un tuple, déballé"],
+        ["s.add(x)", "set", "Oui", "None"],
+        ["tuple(l)", "list → tuple", "Non", "tuple (hachable)"],
         ["t[i] = v", "tuple / str", "Impossible", "TypeError"],
-        ["s.upper() / s.replace(a, b)", "str", "Non", "nouvelle chaîne"],
       ],
     },
     memoryNote: md`
@@ -100,16 +208,24 @@ Pour éviter un effet de bord involontaire : travailler sur une **copie** (\`l.c
        └──► [ 1 , 2 , 3 ] ◄┘        x[1] = 3   →   [ 1 , 3 , 3 ]   (vu par l aussi)
 \`\`\`
 
-**Avec \`x = 3\` :** le nom local \`x\` se détache de l'objet et pointe vers l'entier \`3\` ; \`l\` n'a pas bougé.
+**Avec \`x = 3\` :** le nom local \`x\` se détache de l'objet et pointe vers l'entier \`3\` ; l'objet de l'appelant n'a pas bougé.
 
 \`\`\`
-   l ───► 4            x ───► 3
+   n ───► 4            x ───► 3
+\`\`\`
+
+**\`ajoute_bonus_new\` vs \`ajoute_bonus_inplace\` :**
+
+\`\`\`
+new     : notes ───► {"Alice": 12}        res ───► {"Alice": 14}   (deux objets)
+inplace : notes ───► {"Alice": 14}                                  (un seul objet, modifié ; retour None)
 \`\`\`
 
 **Pièges classiques (contrôle) :**
 - \`m = l\` **n'est pas** une copie → \`m.append(0)\` modifie aussi \`l\`.
-- \`l = l.sort()\` met \`None\` dans \`l\` (sort renvoie \`None\`).
-- \`{}\` est un **dictionnaire** vide ; l'ensemble vide s'écrit \`set()\`.
+- \`l = l.sort()\` met \`None\` dans \`l\` ; \`r = ajoute_absence_inplace(...)\` aussi.
+- Une version \`_new\` qui fait \`res = notes\` puis modifie \`res\` est en réalité une version **en place**.
+- \`sum(...) / len(...)\` sur un dictionnaire vide → \`ZeroDivisionError\`.
 - \`(5)\` est un entier ; le tuple à un élément s'écrit \`(5,)\`.
 `,
     interactiveExampleCode: md`

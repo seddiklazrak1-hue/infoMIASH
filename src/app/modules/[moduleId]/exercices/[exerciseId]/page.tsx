@@ -16,7 +16,8 @@ export default async function ExercisePage({ params }: PageProps<"/modules/[modu
   const { moduleId, exerciseId } = await params;
   const found = getExercise(moduleId, exerciseId);
   if (!found) notFound();
-  const { module, exercise } = found;
+  const { module } = found;
+  const { solutionCode: _, ...exercise } = found.exercise; // eslint-disable-line @typescript-eslint/no-unused-vars
   return (
     <Arena
       moduleId={module.id}

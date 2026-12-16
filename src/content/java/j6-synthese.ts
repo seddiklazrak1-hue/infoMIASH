@@ -9,15 +9,92 @@ const mod: Module = {
   tagline: "Crible d'Ératosthène, nombres complexes (forme algébrique / géométrique), parseur de relevés de notes : tout le semestre en trois sujets.",
   lesson: {
     summaryMarkdown: md`
-## Ce que demandent les sujets d'examen
+Un sujet de POO niveau 1 combine presque toujours **un algorithme sur tableau**, **une classe complète** et **du traitement de texte**.
+Ce chapitre donne les outils propres à chacun des trois défis de l'arène ; le reste (classes, \`ArrayList\`, \`split\`…) vient des chapitres précédents.
 
-Un sujet de POO niveau 1 combine presque toujours :
+## 1. Le crible d'Ératosthène
 
-1. **un algorithme sur tableau** (boucles imbriquées, tableau de \`boolean\`) ;
-2. **une classe complète** : attributs \`private\`, **plusieurs constructeurs**, getters, méthodes de calcul, \`toString()\` ;
-3. **du traitement de texte** : découper une ligne (\`split\`), convertir (\`Integer.parseInt\`, \`Double.parseDouble\`), cumuler dans une \`HashMap\`/\`TreeMap\`.
+Pour obtenir **tous** les nombres premiers inférieurs à \`n\`, tester chaque nombre par divisions (chapitre 3) est lent. Le crible procède à l'inverse :
+on **barre les multiples**.
 
-## Découper et convertir
+1. un tableau \`boolean[] barre = new boolean[n]\` (toutes les cases valent \`false\` au départ) ;
+2. pour \`i\` à partir de 2, tant que \`i * i < n\` : si \`i\` n'est pas barré, il est premier → barrer \`i*i\`, \`i*i + i\`, \`i*i + 2i\`… ;
+3. à la fin, les indices \`≥ 2\` non barrés sont les nombres premiers.
+
+\`\`\`java-run
+import java.util.ArrayList;
+
+public class Crible {
+    public static void main(String[] args) {
+        int n = 30;
+        boolean[] barre = new boolean[n];
+        for (int i = 2; i * i < n; i++) {
+            if (!barre[i]) {
+                for (int m = i * i; m < n; m += i) barre[m] = true;
+            }
+        }
+        ArrayList<Integer> premiers = new ArrayList<>();
+        for (int i = 2; i < n; i++) {
+            if (!barre[i]) premiers.add(i);        // autoboxing int → Integer
+        }
+        System.out.println(premiers + " : " + premiers.size() + " nombres");
+    }
+}
+\`\`\`
+
+- On commence à \`i * i\` : un multiple plus petit \`k × i\` (avec \`k < i\`) a déjà été barré par un facteur plus petit.
+- On s'arrête quand \`i * i ≥ n\` : tout nombre composé \`< n\` a un facteur \`≤ √n\`.
+- Petites valeurs : pour \`n ≤ 2\` il n'y a aucun premier ; \`new boolean[0]\` est valide mais il faut renvoyer une liste vide.
+
+> **À pratiquer →** [Crible d'Ératosthène](exo:crible-eratosthene)
+
+## 2. Une classe complète : les nombres complexes
+
+**Les maths utiles.** \`z = a + bi\` (forme **algébrique**) s'écrit aussi \`(r, θ)\` (forme **géométrique**) :
+$r = \sqrt{a^2 + b^2}$ (le module) et $\theta$ = l'angle, donné par \`Math.atan2(b, a)\` (en radians, dans $]-\pi, \pi]$).
+Dans l'autre sens : $a = r \cos\theta$, $b = r \sin\theta$.
+
+\`\`\`java-run
+import java.util.Locale;
+
+public class Demo {
+    public static void main(String[] args) {
+        double a = 3, b = 4;
+        double r = Math.sqrt(a * a + b * b);
+        double theta = Math.atan2(b, a);
+        System.out.println(String.format(Locale.US, "(%.2f, %.2f)", r, theta));   // 2 décimales
+        System.out.println(String.format("(%.2f, %.2f)", r, theta));              // virgule en France !
+        System.out.println(r * Math.cos(theta) + " ; " + r * Math.sin(theta));     // retour (≈ 3 ; 4)
+    }
+}
+\`\`\`
+
+**Plusieurs constructeurs.** Une classe peut avoir plusieurs constructeurs avec des paramètres différents (**surcharge**) :
+\`NombreComplexe(double reel, double imaginaire)\` et \`NombreComplexe(String polaire)\`. Le second **analyse** le texte \`"(2.0, 0.5)"\` :
+
+\`\`\`java-run
+public class Lecture {
+    public static void main(String[] args) {
+        String s = " (2.0, 0.5) ".trim();
+        String interieur = s.substring(1, s.length() - 1);   // retire "(" et ")"
+        String[] parties = interieur.split(",");             // ["2.0", " 0.5"]
+        double r = Double.parseDouble(parties[0].trim());
+        double theta = Double.parseDouble(parties[1].trim());
+        System.out.println(r + " / " + theta);
+    }
+}
+\`\`\`
+
+(Variante : un constructeur peut en appeler un autre avec \`this(...)\` en **première** instruction, comme \`super(...)\`.)
+
+**Une opération qui renvoie un nouvel objet.** \`add(NombreComplexe autre)\` ne modifie pas l'objet courant : elle **renvoie** \`new NombreComplexe(...)\`.
+Dans la classe, on a le droit de lire \`autre.reel\` même s'il est \`private\` (l'accès est réglé **par classe**, pas par objet).
+
+**\`toString\` avec un signe.** Si la partie imaginaire est négative, on affiche \`" - " + (-imaginaire)\` pour obtenir \`"4.0 - 2.0i"\` et non \`"4.0 + -2.0i"\`.
+
+> **À pratiquer →** [Classe NombreComplexe](exo:nombre-complexe)
+
+## 3. Analyser un fichier de relevés
 
 \`\`\`java-run
 import java.util.TreeMap;
@@ -25,35 +102,25 @@ import java.util.TreeMap;
 public class Demo {
     public static void main(String[] args) {
         String ligne = "UFR27:L2:INFO:POO:CC:15/20:2";
-        String[] champs = ligne.split(":");          // 7 cases
+        String[] champs = ligne.split(":");          // 7 cases, indices 0 à 6
         String matiere = champs[3];
         String[] note = champs[5].split("/");        // ["15", "20"]
         double sur20 = Double.parseDouble(note[0]) / Double.parseDouble(note[1]) * 20;
         int coef = Integer.parseInt(champs[6]);
 
-        TreeMap<String, Double> cumul = new TreeMap<>();   // clés triées
-        cumul.put(matiere, cumul.getOrDefault(matiere, 0.0) + sur20 * coef);
-        System.out.println(matiere + " " + sur20 + " coef " + coef + " -> " + cumul);
+        TreeMap<String, Double> sommes = new TreeMap<>();      // clés triées
+        sommes.put(matiere, sommes.getOrDefault(matiere, 0.0) + sur20 * coef);
+        System.out.println(matiere + " " + sur20 + " coef " + coef + " -> " + sommes);
     }
 }
 \`\`\`
 
-## Plusieurs constructeurs avec \`this(...)\`
+- **Ignorer** les lignes vides et les commentaires : \`if (l.isEmpty() || l.startsWith("#")) continue;\` après un \`trim()\`.
+- **Ramener sur 20** en \`double\` : \`15 / 20\` entre deux \`int\` vaut \`0\` (division entière).
+- **Moyenne pondérée** : $\frac{\sum note \times coef}{\sum coef}$ — on cumule **deux** maps (sommes pondérées et sommes des coefficients) puis on divise matière par matière.
+- \`TreeMap\` garde les matières **triées par clé**, ce qui donne un affichage stable.
 
-\`\`\`java
-public NombreComplexe(double reel, double imaginaire) { ... }       // forme algébrique
-public NombreComplexe(String polaire) { this(lireR(polaire) * Math.cos(...), ...); }
-\`\`\`
-
-\`this(...)\` appelle un autre constructeur de la même classe ; comme \`super(...)\`, c'est obligatoirement la **première** instruction.
-
-## Formater un nombre
-
-| Besoin | Écriture | Résultat |
-|---|---|---|
-| 2 décimales, point décimal | \`String.format(Locale.US, "%.2f", 0.9273)\` | \`0.93\` |
-| Sans \`Locale.US\` en France | \`String.format("%.2f", 0.9273)\` | \`0,93\` ⚠️ |
-| Concaténation d'un double | \`"" + 3.0\` | \`3.0\` |
+> **À pratiquer →** [Parseur de relevés de notes](exo:parseur-releves)
 `,
     cheatSheetTable: {
       caption: "Boîte à outils des annales",
@@ -61,15 +128,16 @@ public NombreComplexe(String polaire) { this(lireR(polaire) * Math.cos(...), ...
       rows: [
         ["boolean[] t = new boolean[n];", "tableau initialisé à false"],
         ["for (int m = i * i; m < n; m += i)", "multiples de i à partir de i²"],
-        ["s.split(\":\")", "découpe selon un séparateur (expression régulière)"],
-        ["s.trim().isEmpty()", "ligne vide ?"],
-        ["s.startsWith(\"#\")", "commentaire ?"],
-        ["Integer.parseInt(s) / Double.parseDouble(s)", "texte → nombre"],
         ["Math.sqrt(x), Math.atan2(y, x)", "module, argument d'un complexe"],
         ["Math.cos(t), Math.sin(t)", "polaire → algébrique"],
-        ["String.format(Locale.US, \"%.2f\", x)", "arrondi d'affichage à 2 décimales"],
+        ["String.format(Locale.US, \"%.2f\", x)", "arrondi d'affichage à 2 décimales, avec un point"],
+        ["s.substring(1, s.length() - 1)", "retirer le premier et le dernier caractère"],
+        ["s.split(\":\") / s.split(\",\")", "découper selon un séparateur"],
+        ["s.trim().isEmpty() / s.startsWith(\"#\")", "ligne vide ? commentaire ?"],
+        ["Integer.parseInt(s) / Double.parseDouble(s)", "texte → nombre"],
         ["new TreeMap<>()", "dictionnaire trié par clé"],
-        ["this(a, b);", "appel d'un autre constructeur"],
+        ["m.getOrDefault(k, 0.0) + x", "cumuler dans une map"],
+        ["return new NombreComplexe(...);", "opération qui renvoie un nouvel objet"],
       ],
     },
     memoryNote: md`
@@ -85,7 +153,7 @@ restent : 2 3 5 7 11 13 17 19
 \`\`\`
 
 **Pièges classiques :**
-- \`split(".")\` ou \`split("|")\` : ce sont des expressions régulières → écrire \`split("\\\\.")\`.
+- \`split(".")\` ou \`split("|")\` : ce sont des expressions régulières → écrire \`split("\\.")\`.
 - Division entière : \`15 / 20\` vaut \`0\` ; convertir en \`double\` **avant** de diviser.
 - Moyenne pondérée : \`Σ(note × coef) / Σ coef\`, pas la moyenne des notes.
 - \`String.format("%.2f", …)\` dépend de la langue du système : préciser \`Locale.US\`.
@@ -238,7 +306,7 @@ for (int i = 2; i * i < 30; i++) {
       title: "Classe NombreComplexe",
       difficulty: "Type Annale",
       isPaperModeAvailable: false,
-      tags: ["classe", "constructeurs", "this(...)", "Math", "annale"],
+      tags: ["classe", "constructeurs", "surcharge", "Math", "annale"],
       descriptionMarkdown: md`
 Écrire la classe \`NombreComplexe\` (attributs \`private double reel, imaginaire\`) :
 

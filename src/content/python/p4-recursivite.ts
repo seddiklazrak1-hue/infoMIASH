@@ -9,7 +9,10 @@ const mod: Module = {
   tagline: "TD5 & TD2 Ex. 4 : déboguer un tri, tri par sélection, tri fusion, Fibonacci en 4 versions, sac à dos.",
   lesson: {
     summaryMarkdown: md`
-## Évaluer la correction de son code (TD5)
+Ce chapitre réunit le TD5 (déboguer, mesurer, Fibonacci, sac à dos) et les tris du TD2. Chaque algorithme de l'arène est expliqué ici pas à pas :
+tri à bulles (à déboguer), tri par sélection, Fibonacci en quatre versions, tri fusion, sac à dos.
+
+## 1. Évaluer la correction de son code (TD5)
 
 Trois réflexes :
 
@@ -18,65 +21,222 @@ Trois réflexes :
 2. **Se comporte-t-il comme attendu sur plusieurs cas ?** Un seul exemple qui « marche » ne prouve rien.
 3. **Localiser et corriger** : \`print(i, i+1)\` avant la ligne fautive, \`print(l)\` à chaque passage, puis des \`assert\`.
 
-Jeu de tests minimal d'un tri : liste **vide**, **déjà triée**, **inversée**, **avec doublons**, **un seul élément**, **longue liste aléatoire**.
+Jeu de tests minimal d'un tri : liste **vide**, **un seul élément**, **déjà triée**, **inversée**, **avec doublons**, **longue liste aléatoire**.
 
-## Complexité
+\`\`\`python-run
+def tri(l):
+    return sorted(l)            # remplacez par votre tri pour le tester
 
-| Notation | Nom | Exemple |
-|---|---|---|
-| $O(1)$ | constante | accès \`l[i]\`, \`d[k]\` (moyen) |
-| $O(\log n)$ | logarithmique | recherche dichotomique |
-| $O(n)$ | linéaire | parcours, comptage d'occurrences |
-| $O(n \log n)$ | quasi-linéaire | tri fusion, \`sorted\` (Timsort) |
-| $O(n^2)$ | quadratique | tri par sélection : $\frac{n(n-1)}{2}$ comparaisons |
-| $O(2^n)$ | exponentielle | Fibonacci récursif naïf |
+assert tri([]) == []
+assert tri([7]) == [7]
+assert tri([1, 2, 3]) == [1, 2, 3]
+assert tri([3, 2, 1]) == [1, 2, 3]
+assert tri([2, 1, 2]) == [1, 2, 2]
+print("tous les tests passent")
+\`\`\`
+
+\`assert condition\` ne fait rien si la condition est vraie, et lève \`AssertionError\` sinon : c'est un test automatique.
+
+## 2. Le tri à bulles (le \`tri.py\` du TD5)
+
+On parcourt la liste en comparant chaque case à sa **voisine de droite** et on les échange si elles sont dans le désordre.
+Après le 1er passage, le plus grand élément est « remonté » tout au bout ; après le 2e, le deuxième plus grand est à sa place, etc.
+
+\`\`\`
+[5, 1, 4, 2]   passage 0 : 5↔1 → [1,5,4,2], 5↔4 → [1,4,5,2], 5↔2 → [1,4,2,5]   (5 est placé)
+               passage 1 : 1<4 ok, 4↔2 → [1,2,4,5]                          (4 est placé)
+               passage 2 : aucun échange → la liste est triée, on peut s'arrêter
+\`\`\`
+
+- Les indices comparés vont jusqu'à \`i + 1 <= n - 1\`, donc \`i\` parcourt \`range(n - 1)\` (et non \`range(n)\` : c'est le bug classique).
+- Au passage \`p\`, les \`p\` dernières cases sont déjà placées : \`range(n - 1 - p)\` suffit.
+- Un drapeau \`echange = False\` remis à zéro à chaque passage permet de **s'arrêter** (\`break\`) dès qu'un passage ne change rien.
+
+> **À pratiquer →** [Déboguer puis corriger un tri](exo:deboguer-tri)
+
+## 3. Le tri par sélection (TD2)
+
+Pour chaque position \`i\` : chercher l'**indice du minimum** dans la partie non triée \`l[i:]\`, puis l'**échanger** avec \`l[i]\`.
+
+\`\`\`python-run
+def tri_par_selection(l):
+    n = len(l)
+    for i in range(n - 1):
+        indice_min = i
+        for j in range(i + 1, n):          # chercher le minimum de l[i:]
+            if l[j] < l[indice_min]:
+                indice_min = j
+        l[i], l[indice_min] = l[indice_min], l[i]
+        print(f"i = {i} : {l}")
+    return l
+
+tri_par_selection([29, 10, 14, 37, 13])
+\`\`\`
+
+Nombre de comparaisons : $(n-1) + (n-2) + \dots + 1 = \frac{n(n-1)}{2}$, **quelle que soit** la liste (même déjà triée) : $O(n^2)$.
+La fonction **mute** la liste reçue (tri en place) et la renvoie aussi.
+
+**À manipuler** : étirez les barres, lancez le tri, puis passez de « Sélection » à « Bulles » sur la même liste pour comparer les compteurs.
+
+\`\`\`viz
+tri
+\`\`\`
+
+> **À pratiquer →** [Tri par sélection](exo:tri-selection)
+
+## 4. Complexité
 
 On compte les **opérations élémentaires** en fonction de la taille $n$ de l'entrée, dans le **pire cas**, à une constante près.
 
-## Récursivité
+| Notation | Nom | Exemple de ce chapitre |
+|---|---|---|
+| $O(1)$ | constante | accès \`l[i]\`, \`d[k]\`, une étape de \`fibo_opti\` |
+| $O(\log n)$ | logarithmique | nombre de niveaux de découpage du tri fusion |
+| $O(n)$ | linéaire | \`fibo_memo\`, \`fibo_liste\`, \`fibo_opti\`, fusion de deux listes |
+| $O(n \log n)$ | quasi-linéaire | tri fusion, \`sorted\` |
+| $O(n^2)$ | quadratique | tri à bulles, tri par sélection |
+| $O(2^n)$ | exponentielle | Fibonacci récursif naïf |
+
+## 5. Récursivité et pile d'appels
 
 Une fonction récursive a **un cas de base** (arrêt) et **un appel sur un problème plus petit**.
 Chaque appel empile un *cadre* sur la **pile d'appels** ; Python limite sa profondeur (~1000) → \`RecursionError\`.
+
+**Compter les appels avec une variable globale.** Une variable définie hors de toute fonction est *globale* ; pour la **modifier** dans une fonction,
+il faut la déclarer \`global appels\`, sinon \`appels += 1\` crée une variable locale (et lève \`UnboundLocalError\`).
 
 \`\`\`python-run
 appels = 0
 def fibo(n):
     global appels
     appels += 1
-    if n <= 1:
+    if n <= 1:                 # cas de base
         return n
     return fibo(n - 1) + fibo(n - 2)
 
 print(" n | Nb appels")
 for n in range(1, 9):
-    appels = 0
+    appels = 0                 # remise à zéro avant chaque mesure
     fibo(n)
     print(f"{n:>2} | {appels:>9}")
 \`\`\`
 
-Le nombre d'appels croît **exponentiellement** : on recalcule sans cesse les mêmes valeurs.
+Le nombre d'appels croît **exponentiellement** : on recalcule sans cesse les mêmes valeurs (voir l'arbre dans « Schéma mémoire »).
 
-## Mémoïsation et programmation dynamique
+## 6. Fibonacci : quatre versions (TD5)
 
-**Mémoïser** : stocker les résultats déjà calculés (\`memo = {0: 0, 1: 1}\`) → chaque $F_k$ est calculé une seule fois : $O(n)$.
-**Itératif** : construire la liste de $F_0$ à $F_n$ ($O(n)$ mémoire), ou ne garder que **les deux dernières valeurs** ($O(1)$ mémoire).
+\`\`\`python-run
+memo = {0: 0, 1: 1}                      # résultats déjà connus
+def fibo_memo(n):
+    if n not in memo:                    # calculé une seule fois
+        memo[n] = fibo_memo(n - 1) + fibo_memo(n - 2)
+    return memo[n]
 
-La **programmation dynamique** généralise : on remplit un tableau de sous-problèmes du plus petit au plus grand.
-Sac à dos : \`best[w]\` = meilleure valeur avec une capacité \`w\` ; chaque objet met à jour le tableau.
+def fibo_liste(n):                       # toutes les valeurs F0..Fn
+    valeurs = [0, 1]
+    for i in range(2, n + 1):
+        valeurs.append(valeurs[i - 1] + valeurs[i - 2])
+    return valeurs[: n + 1]              # [: n + 1] gère n = 0 → [0]
 
-## Diviser pour régner : le tri fusion
+def fibo_opti(n):                        # seulement les deux dernières
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b                  # affectation simultanée
+    return a
 
-1. **Diviser** la liste en deux moitiés ; 2. **trier** récursivement chaque moitié ; 3. **fusionner** deux listes triées en $O(n)$.
-Profondeur $\log_2 n$, chaque niveau coûte $O(n)$ ⇒ $O(n \log n)$.
+print(fibo_memo(30), fibo_liste(7), fibo_opti(30))
+\`\`\`
+
+- **Mémoïsation** : stocker chaque $F_k$ dans un dictionnaire → $O(n)$ appels, mais la récursion reste profonde (\`RecursionError\` vers $n = 1000$).
+- **Liste** : du plus petit au plus grand, $O(n)$ en temps **et** en mémoire.
+- **Optimisée** : \`a, b = b, a + b\` calcule le membre droit **avant** d'affecter ; $O(1)$ en mémoire : la meilleure pour $F_{1000}$.
+
+**À manipuler** : lancez la version naïve, cliquez sur un appel pour voir ses doublons, puis activez le mémo.
+
+\`\`\`viz
+fibo
+\`\`\`
+
+> **À pratiquer →** [Fibonacci en 4 versions](exo:fibonacci-4-versions)
+
+## 7. Diviser pour régner : le tri fusion
+
+1. **Diviser** la liste en deux moitiés (\`l[:milieu]\`, \`l[milieu:]\`) ;
+2. **trier** récursivement chaque moitié (cas de base : une liste de 0 ou 1 élément est triée) ;
+3. **fusionner** deux listes triées en une seule, en $O(n)$.
+
+**La fusion** avance deux indices \`i\` et \`j\` : à chaque tour on prend le plus petit des deux éléments de tête. Quand une liste est épuisée,
+on recopie **le reste** de l'autre d'un coup.
+
+\`\`\`python-run
+def fusion(g, d):
+    res = []
+    i = j = 0
+    while i < len(g) and j < len(d):
+        if g[i] <= d[j]:              # <= : à égalité on prend à gauche (tri stable)
+            res.append(g[i])
+            i += 1
+        else:
+            res.append(d[j])
+            j += 1
+    res.extend(g[i:])                 # un des deux restes est vide
+    res.extend(d[j:])
+    return res
+
+print(fusion([1, 4, 9], [2, 3, 10, 12]))
+\`\`\`
+
+Profondeur $\log_2 n$, chaque niveau fusionne $n$ éléments au total ⇒ $O(n \log n)$. Contrairement aux deux tris précédents,
+le tri fusion **renvoie une nouvelle liste** et ne modifie pas l'entrée.
+
+> **À pratiquer →** [Tri fusion](exo:tri-fusion)
+
+## 8. Programmation dynamique : le sac à dos (TD5)
+
+On a \`n\` objets (poids \`poids[i]\`, valeur \`valeurs[i]\`) et un sac de capacité \`W\`. Quelle valeur maximale peut-on emporter ?
+
+**Idée** : remplir un tableau de sous-problèmes, du plus petit au plus grand.
+\`T[i][w]\` = meilleure valeur avec **les \`i\` premiers objets** et une capacité \`w\`. Le tableau a \`n + 1\` lignes et \`W + 1\` colonnes ; la ligne 0 vaut 0.
+
+Pour l'objet numéro \`i\` (d'indice \`i - 1\` dans les listes, d'où le décalage) :
+- **sans** lui : \`T[i - 1][w]\` ;
+- **avec** lui, s'il rentre (\`poids[i - 1] <= w\`) : \`T[i - 1][w - poids[i - 1]] + valeurs[i - 1]\` ;
+- \`T[i][w]\` = le meilleur des deux.
+
+\`\`\`python-run
+poids, valeurs, W = [2, 3, 4], [3, 4, 5], 5
+n = len(poids)
+T = [[0] * (W + 1) for _ in range(n + 1)]
+for i in range(1, n + 1):
+    for w in range(W + 1):
+        T[i][w] = T[i - 1][w]
+        if poids[i - 1] <= w:
+            T[i][w] = max(T[i][w], T[i - 1][w - poids[i - 1]] + valeurs[i - 1])
+for ligne in T:
+    print(ligne)
+print("valeur max :", T[n][W])
+\`\`\`
+
+**Retrouver les objets choisis** : on remonte de \`T[n][W]\`. Si \`T[i][w] != T[i - 1][w]\`, l'objet \`i\` a été pris :
+on le note et on retire son poids (\`w -= poids[i - 1]\`). Ici on retrouve les objets 1 et 2 (poids 2 + 3, valeur 3 + 4 = 7).
+Coût : $O(n \times W)$ au lieu de $O(2^n)$ pour tester tous les sous-ensembles.
+
+> **À pratiquer →** [Programmation dynamique : le sac à dos](exo:sac-a-dos)
 `,
     cheatSheetTable: {
-      caption: "Fibonacci : les 4 versions du TD5",
-      headers: ["Version", "Temps", "Mémoire", "F(1000) ?"],
+      caption: "Les algorithmes du chapitre",
+      headers: ["Algorithme", "Temps", "Mémoire", "À retenir"],
       rows: [
-        ["Récursive naïve", "O(2ⁿ) (≈ φⁿ)", "O(n) (pile)", "Non : des milliards d'années"],
-        ["Récursive mémoïsée", "O(n)", "O(n) memo + pile", "RecursionError (profondeur)"],
-        ["Itérative (liste F0..Fn)", "O(n)", "O(n)", "Oui"],
-        ["Itérative optimisée (a, b)", "O(n)", "O(1)", "Oui — le meilleur choix"],
+        ["Tri à bulles", "O(n²)", "O(1)", "voisins échangés ; range(n - 1 - p) ; arrêt si aucun échange"],
+        ["Tri par sélection", "O(n²), n(n-1)/2 comparaisons", "O(1)", "indice du min de l[i:], puis échange"],
+        ["Tri fusion", "O(n log n)", "O(n)", "renvoie une nouvelle liste ; fusion avec deux indices"],
+        ["Fibonacci naïf", "O(2ⁿ)", "O(n) (pile)", "inutilisable dès n ≈ 40"],
+        ["Fibonacci mémoïsé", "O(n)", "O(n) memo + pile", "if n not in memo ; RecursionError vers 1000"],
+        ["Fibonacci liste", "O(n)", "O(n)", "valeurs[: n + 1]"],
+        ["Fibonacci optimisé", "O(n)", "O(1)", "a, b = b, a + b — le meilleur choix"],
+        ["Sac à dos (DP)", "O(n × W)", "O(n × W)", "T[i][w] = max(sans, avec) ; remontée pour les objets"],
+        ["global x", "—", "—", "pour modifier une variable globale dans une fonction"],
+        ["assert cond", "—", "—", "AssertionError si cond est fausse"],
       ],
     },
     memoryNote: md`
@@ -99,8 +259,11 @@ Récurrence du nombre d'appels : $A(n) = 1 + A(n-1) + A(n-2)$ avec $A(0) = A(1) 
 
 **Pièges :**
 - Oublier le cas de base → \`RecursionError\`.
-- Un \`memo\` **global** garde ses valeurs d'un appel à l'autre (c'est voulu, mais à savoir pour compter les appels).
+- \`appels += 1\` sans \`global appels\` → \`UnboundLocalError\`.
+- Un \`memo\` **global** garde ses valeurs d'un appel à l'autre (voulu, mais à savoir pour compter les appels).
 - \`range(len(l))\` puis \`l[i+1]\` → \`IndexError\` au dernier tour : utiliser \`range(len(l) - 1)\`.
+- Fusion : oublier de recopier le **reste** de la liste non épuisée.
+- Sac à dos : l'objet numéro \`i\` est à l'indice \`i - 1\` dans \`poids\` et \`valeurs\`.
 `,
     interactiveExampleCode: md`
 memo = {0: 0, 1: 1}

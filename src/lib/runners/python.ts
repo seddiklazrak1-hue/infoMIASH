@@ -1,6 +1,6 @@
 "use client";
 
-import type { RunOutput, TestCase, TestRunOutput } from "../types";
+import type { RunOutput, TestCase, TestRunOutput, TraceOutput } from "../types";
 
 // Client du Web Worker Pyodide (public/py/worker.js).
 // Un seul worker partagé ; s'il dépasse le délai, on le tue et on en recrée un.
@@ -110,5 +110,13 @@ export async function testPython(
     return await call<TestRunOutput>({ type: "test", code, tests, files });
   } catch (e) {
     return { fatal: (e as Error).message, results: [], totalMs: 0, infra: e instanceof InfraError };
+  }
+}
+
+export async function tracePython(code: string, test?: TestCase, files?: Record<string, string>): Promise<TraceOutput> {
+  try {
+    return await call<TraceOutput>({ type: "trace", code, test, files });
+  } catch (e) {
+    return { steps: [], error: (e as Error).message, stopped: false };
   }
 }

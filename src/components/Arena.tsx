@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Send,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -28,18 +29,24 @@ import {
   usePaperMode,
   useProgress,
 } from "@/lib/progress";
+import type { SubmissionReply } from "@/app/api/soumissions/route";
+import { api, refreshAccount, useAccount } from "@/lib/account";
+import { pointsFor } from "@/lib/points";
 import { runTests } from "@/lib/run";
-import type { Exercise, Language } from "@/lib/types";
+import type { Language, PublicExercise, TestResult } from "@/lib/types";
 import { CodeEditor } from "./CodeEditor";
 import { Markdown } from "./Markdown";
 import { isCorrect, PaperPanel } from "./PaperPanel";
 import { type ConsoleState, TestConsole } from "./TestConsole";
 import { Button, cx, DifficultyBadge, Kbd } from "./ui";
+import type { TraceRequest } from "./viz/TraceDialog";
+
+const TraceDialog = dynamic(() => import("./viz/TraceDialog"), { ssr: false });
 
 interface Props {
   moduleId: string;
   language: Language;
-  exercise: Exercise;
+  exercise: PublicExercise;
   siblings: { id: string; title: string }[];
 }
 
@@ -61,7 +68,13 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
   const [pyState, setPyState] = useState<PyState>("idle");
   const [paperAnswers, setPaperAnswers] = useState<string[][]>([]);
   const [paperCorrected, setPaperCorrected] = useState(false);
-  const [solutionShown, setSolutionShown] = useState(false);
+  const [solution, setSolution] = useState<string | null>(null);
+  const [solutionError, setSolutionError] = useState<string | null>(null);
+  const account = useAccount();
+  const score = account?.exercises[key];
+  const [sim, setSim] = useState<TraceRequest | null>(null);
+  /** Code et tests de la dernière exécution : c'est elle qu'on rejoue, même si l'éditeur a changé depuis. */
+  const [ran, setRan] = useState<{ code: string; tests: PublicExercise["testCases"] } | null>(null);
   const busy = consoleState.kind === "running";
   const container = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
@@ -73,7 +86,8 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
     setConsoleState({ kind: "idle" });
     setPaperAnswers((exercise.paperTasks ?? []).map((t) => t.questions.map(() => "")));
     setPaperCorrected(false);
-    setSolutionShown(false);
+    setSolution(null);
+    setSolutionError(null);
     setTab("enonce");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [key, exercise]);
@@ -104,13 +118,49 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
         : language === "java"
           ? "Compilation (javac) et exécution…"
           : "Exécution des tests…";
-    setConsoleState({ kind: "running", label });
-    const output = await runTests(language, code, tests, exercise.setupFiles);
-    setConsoleState({ kind: "tests", submit, output });
+    const graded = submit && !!account; // connecté : c'est le serveur qui corrige et donne les points
+    setConsoleState({ kind: "running", label: graded ? "Correction sur le serveur…" : label });
+    setRan({ code, tests });
+    let reply: SubmissionReply;
+    if (graded) {
+      try {
+        reply = await api<SubmissionReply>("/api/soumissions", { moduleId, exerciseId: exercise.id, code });
+      } catch (e) {
+        reply = { output: { fatal: (e as Error).message, results: [], totalMs: 0, infra: true }, award: null };
+      }
+      refreshAccount();
+    } else reply = { output: await runTests(language, code, tests, exercise.setupFiles), award: null };
+    const { output, award } = reply;
+    setConsoleState({ kind: "tests", submit, output, award, visitor: account === null });
     if (submit && !output.infra) {
       const ok = !output.fatal && output.results.length > 0 && output.results.every((r) => r.passed);
       recordSubmission(key, ok);
     }
+  }
+
+  async function showSolution() {
+    setSolutionError(null);
+    try {
+      const { solution } = await api<{ solution: string }>("/api/solution", { moduleId, exerciseId: exercise.id });
+      setSolution(solution);
+      if (ep.status !== "maitrise") setStatus(key, "a-revoir");
+      if (account) refreshAccount();
+    } catch (e) {
+      setSolutionError((e as Error).message);
+    }
+  }
+
+  function simulate(index: number, r: TestResult | null) {
+    const test = ran?.tests[index];
+    if (!ran || !test) return;
+    setSim({
+      title: `${exercise.title} · ${test.isHidden ? "test caché" : "cas"} ${index + 1}`,
+      language,
+      code: ran.code,
+      test,
+      info: { expected: r?.expected ?? test.expectedOutput, got: r?.got ?? null, passed: r?.passed ?? false },
+      files: exercise.setupFiles,
+    });
   }
 
   function startDrag(axis: "x" | "y") {
@@ -141,7 +191,6 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
 
   function submitPaper() {
     setPaperCorrected(true);
-    setSolutionShown(true);
     const qs = (exercise.paperTasks ?? []).flatMap((t, ti) => t.questions.map((q, qi) => ({ q, a: paperAnswers[ti]?.[qi] ?? "" })));
     const correct = qs.filter(({ q, a }) => isCorrect(a, q.answer, q.accepted)).length;
     patchExercise(key, { paperScore: { correct, total: qs.length, date: new Date().toISOString().slice(0, 10) } });
@@ -157,6 +206,8 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
   ];
 
   return (
+    <>
+    {sim && <TraceDialog req={sim} onClose={() => setSim(null)} />}
     <div ref={container} className="flex h-[calc(100dvh-5.75rem)] min-h-[480px]">
       {/* ---------- Panneau gauche ---------- */}
       <div className="flex min-w-0 flex-col border-r border-border" style={{ width: `${split}%` }}>
@@ -182,6 +233,15 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
                 <h1 className="text-lg font-semibold tracking-tight">{exercise.title}</h1>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <DifficultyBadge d={exercise.difficulty} />
+                  {account && (
+                    <span className={cx("rounded-md border px-1.5 py-0.5 text-[11px] font-medium", score?.points != null ? "border-ok/25 bg-ok/10 text-ok" : "border-accent/30 bg-accent/10 text-accent")}>
+                      {score?.points != null
+                        ? `Réussi · ${score.points} pt${score.points > 1 ? "s" : ""}`
+                        : score?.solutionSeen
+                          ? "0 pt (solution vue)"
+                          : `${pointsFor(score?.failures ?? 0, false)} pt${pointsFor(score?.failures ?? 0, false) > 1 ? "s" : ""} à gagner`}
+                    </span>
+                  )}
                   {exercise.isPaperModeAvailable && <span className="text-[11px] text-muted">✎ Mode Papier disponible</span>}
                   {(exercise.tags ?? []).map((t) => (
                     <span key={t} className="rounded-md bg-elev px-1.5 py-0.5 text-[11px] text-muted">
@@ -266,13 +326,13 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
           )}
 
           {tab === "solution" &&
-            (solutionShown ? (
+            (solution !== null ? (
               <div className="space-y-3">
                 <p className="text-sm text-muted">Solution de référence (une parmi d&apos;autres) :</p>
                 <div className="overflow-hidden rounded-md border border-border">
-                  <CodeEditor language={language} value={exercise.solutionCode} readOnly autoHeight fontSize={13} />
+                  <CodeEditor language={language} value={solution} readOnly autoHeight fontSize={13} />
                 </div>
-                <Button onClick={() => setCode(exercise.solutionCode)} variant="ghost">
+                <Button onClick={() => setCode(solution)} variant="ghost">
                   Copier dans l&apos;éditeur
                 </Button>
               </div>
@@ -281,14 +341,15 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
                 <p className="text-sm text-muted">
                   Regarder la solution trop tôt empêche la mémorisation. Avez-vous essayé les indices ?
                 </p>
-                <Button
-                  onClick={() => {
-                    setSolutionShown(true);
-                    if (ep.status !== "maitrise") setStatus(key, "a-revoir");
-                  }}
-                >
-                  <Eye size={14} /> Afficher la solution (l&apos;exercice passera « À revoir »)
+                {account && score?.points == null && !score?.solutionSeen && (
+                  <p className="rounded-md border border-warn/30 bg-warn/5 px-3 py-2 text-[13px] text-warn">
+                    Afficher la solution avant d’avoir réussi : cet exercice ne rapportera plus de points.
+                  </p>
+                )}
+                <Button onClick={showSolution}>
+                  <Eye size={14} /> Afficher la solution
                 </Button>
+                {solutionError && <p className="text-[13px] text-bad">{solutionError}</p>}
               </div>
             ))}
         </div>
@@ -464,7 +525,7 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
                 )}
               </div>
             ) : (
-              <TestConsole state={consoleState} language={language} />
+              <TestConsole state={consoleState} language={language} onSimulate={simulate} />
             )}
           </div>
         </div>
@@ -473,5 +534,6 @@ export function Arena({ moduleId, language, exercise, siblings }: Props) {
         Retour au cours
       </Link>
     </div>
+    </>
   );
 }

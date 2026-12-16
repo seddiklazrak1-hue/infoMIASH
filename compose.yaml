@@ -1,0 +1,58 @@
+# Mise en ligne de Révis'Code : voir DEPLOIEMENT.md.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Renseignez DOMAIN dans le fichier .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [web]
+
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment:
+      RUNNER_SOCKET: /run/reviscode/runner.sock
+      SITE_CONTACT: ${SITE_CONTACT:-}
+      SITE_HOST: ${SITE_HOST:-}
+    volumes:
+      - data:/data
+      - socket:/run/reviscode
+    depends_on: [runner]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Exécute le code des élèves : aucun réseau, système en lecture seule, ressources limitées,
+  # un utilisateur Linux jetable par exécution (src/lib/server/process.ts).
+  runner:
+    build: { context: ., target: runner }
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    read_only: true
+    environment:
+      JAVA_RUNNER: local
+      RUNNER_SOCKET: /run/reviscode/runner.sock
+      SANDBOX_UID_BASE: "20000"
+      WEB_GID: "1000"
+      RUN_SLOTS: ${RUN_SLOTS:-2}
+    volumes:
+      - socket:/run/reviscode
+    tmpfs:
+      - /tmp:size=256m,mode=0755
+      - /dev/shm:size=1m,mode=0755
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${RUNNER_MEMORY:-1500m}
+    memswap_limit: ${RUNNER_MEMORY:-1500m}
+    cpus: ${RUNNER_CPUS:-1.5}
+    pids_limit: 600
+
+volumes:
+  data:
+  socket:
+  caddy:

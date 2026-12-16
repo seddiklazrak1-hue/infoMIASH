@@ -1,20 +1,20 @@
 // Moteur d'exécution Java côté serveur.
-//  - "local"  : javac/java du JDK installé, dans un dossier temporaire, avec timeout.
-//               Pratique en développement, mais NON isolé : à n'utiliser que sur
-//               sa propre machine (le serveur de dev écoute sur 127.0.0.1).
+//  - "local"  : javac/java du JDK installé. Isolé seulement dans le conteneur « runner »
+//               (voir ../server/process.ts) ; ailleurs, à réserver à sa propre machine.
 //  - "piston" : API Piston (auto-hébergée ou avec clé) via PISTON_URL / PISTON_TOKEN.
 // Choix via JAVA_RUNNER (défaut : local en développement, désactivé en production).
 
-import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { access, chmod, chown, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { RunOutput, TestCase, TestRunOutput } from "../types.ts";
+import { exec, type Job, type Proc, withJob } from "../server/process.ts";
+import type { RunOutput, TestCase, TestRunOutput, TraceOutput } from "../types.ts";
 import { buildRunner, findMainClass, parseRunnerOutput, userSources, type JavaSource } from "./harness.ts";
+import { TRACER_SOURCE } from "./tracer.ts";
 
 const COMPILE_TIMEOUT = 20_000;
 const RUN_TIMEOUT = 10_000;
-const MAX_OUT = 200_000;
 
 export type JavaMode = "local" | "piston" | "disabled";
 
@@ -22,45 +22,6 @@ export function javaMode(): JavaMode {
   const m = process.env.JAVA_RUNNER;
   if (m === "local" || m === "piston" || m === "disabled") return m;
   return process.env.NODE_ENV === "production" ? "disabled" : "local";
-}
-
-interface Proc {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-  timedOut: boolean;
-  ms: number;
-}
-
-function exec(cmd: string, args: string[], cwd: string, timeout: number, stdin = ""): Promise<Proc> {
-  return new Promise((resolve) => {
-    const start = performance.now();
-    const env = { ...process.env };
-    delete env.JAVA_TOOL_OPTIONS;
-    delete env._JAVA_OPTIONS;
-    const child = spawn(cmd, args, { cwd, env });
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, timeout);
-    child.stdout.on("data", (d) => {
-      if (stdout.length < MAX_OUT) stdout += d;
-    });
-    child.stderr.on("data", (d) => {
-      if (stderr.length < MAX_OUT) stderr += d;
-    });
-    child.on("error", (e) => {
-      stderr += String(e);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout, stderr, timedOut, ms: performance.now() - start });
-    });
-    child.stdin.end(stdin);
-  });
 }
 
 function cleanCompileErrors(stderr: string): string {
@@ -73,22 +34,15 @@ function cleanCompileErrors(stderr: string): string {
 
 // ---------- Local ----------
 
-async function withDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(path.join(tmpdir(), "reviscode-"));
-  try {
-    return await fn(dir);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-async function compileLocal(dir: string, files: JavaSource[]): Promise<string | null> {
-  await mkdir(path.join(dir, "out"));
-  for (const f of files) await writeFile(path.join(dir, f.name), f.content, "utf8");
+async function compileLocal(job: Job, files: JavaSource[]): Promise<string | null> {
+  const out = path.join(job.dir, "out");
+  await mkdir(out);
+  if (job.uid) await chown(out, job.uid, job.uid);
+  for (const f of files) await writeFile(path.join(job.dir, f.name), f.content, "utf8");
   const res = await exec(
     "javac",
-    ["-encoding", "UTF-8", "-nowarn", "-d", "out", ...files.map((f) => f.name)],
-    dir,
+    ["-J-XX:-UsePerfData", "-J-Xmx256m", "-encoding", "UTF-8", "-nowarn", "-g", "-d", "out", ...files.map((f) => f.name)],
+    job,
     COMPILE_TIMEOUT,
   );
   if (res.timedOut) return "Compilation trop longue (délai dépassé).";
@@ -96,8 +50,8 @@ async function compileLocal(dir: string, files: JavaSource[]): Promise<string | 
   return null;
 }
 
-function runLocal(dir: string, mainClass: string, stdin: string) {
-  return exec("java", ["-Xss8m", "-Xmx256m", "-XX:+UseSerialGC", "-cp", "out", mainClass], dir, RUN_TIMEOUT, stdin);
+function runLocal(job: Job, mainClass: string, stdin: string) {
+  return exec("java", ["-Xss8m", "-Xmx256m", "-XX:+UseSerialGC", "-XX:-UsePerfData", "-cp", "out", mainClass], job, RUN_TIMEOUT, { stdin });
 }
 
 // ---------- Piston ----------
@@ -168,10 +122,10 @@ export async function runJava(code: string, stdin = ""): Promise<RunOutput> {
     }
   }
 
-  return withDir(async (dir) => {
-    const ce = await compileLocal(dir, files);
+  return withJob(async (job) => {
+    const ce = await compileLocal(job, files);
     if (ce) return { ok: false, stdout: "", stderr: "", error: ce, timeMs: 0 };
-    return runResult(await runLocal(dir, main, stdin));
+    return runResult(await runLocal(job, main, stdin));
   });
 }
 
@@ -193,7 +147,9 @@ export async function testJava(code: string, tests: TestCase[]): Promise<TestRun
   if (mode === "disabled") return { fatal: disabledError(), results: [], totalMs: 0, infra: true };
   const { files, error } = userSources(code);
   if (error) return { fatal: error, results: [], totalMs: 0 };
-  const all = [buildRunner(tests), ...files];
+  // Balise tirée au hasard : le programme de l'élève ne peut pas écrire de faux résultats à l'aveugle.
+  const mark = `@@${randomUUID()}@@`;
+  const all = [buildRunner(tests, mark), ...files];
 
   let proc: Proc;
   if (mode === "piston") {
@@ -205,18 +161,63 @@ export async function testJava(code: string, tests: TestCase[]): Promise<TestRun
       return { fatal: (e as Error).message, results: [], totalMs: 0, infra: true };
     }
   } else {
-    const out = await withDir(async (dir) => {
-      const ce = await compileLocal(dir, all);
+    const out = await withJob(async (job) => {
+      const ce = await compileLocal(job, all);
       if (ce) return ce;
-      return runLocal(dir, "__Runner", "");
+      return runLocal(job, "__Runner", "");
     });
     if (typeof out === "string") return { fatal: out, results: [], totalMs: 0 };
     proc = out;
   }
 
-  const results = parseRunnerOutput(proc.stdout, tests);
+  const results = parseRunnerOutput(proc.stdout, tests, mark);
   let fatal: string | null = null;
   if (proc.timedOut) fatal = `Délai de ${RUN_TIMEOUT / 1000} s dépassé (boucle infinie ?). Les tests suivants n'ont pas été exécutés.`;
   else if (proc.code !== 0 && proc.stderr.trim()) fatal = proc.stderr.trim();
   return { fatal, results, totalMs: Math.round(proc.ms) };
+}
+
+// ---------- Enregistrement pas à pas (local uniquement) ----------
+
+/** Compile l'enregistreur JDI une seule fois, dans un dossier nommé par son empreinte. */
+async function tracerDir(): Promise<string> {
+  const dir = path.join(tmpdir(), `reviscode-tracer-${createHash("sha1").update(TRACER_SOURCE).digest("hex").slice(0, 12)}`);
+  try {
+    await access(path.join(dir, "RcTracer.class"));
+    return dir;
+  } catch {
+    /* pas encore compilé */
+  }
+  const tmp = await mkdtemp(path.join(tmpdir(), "reviscode-tracer-"));
+  await writeFile(path.join(tmp, "RcTracer.java"), TRACER_SOURCE, "utf8");
+  const res = await exec("javac", ["-encoding", "UTF-8", "-nowarn", "-d", ".", "RcTracer.java"], { dir: tmp }, COMPILE_TIMEOUT);
+  if (res.code !== 0) throw new Error(`Enregistreur Java : ${cleanCompileErrors(res.stderr)}`);
+  await chmod(tmp, 0o755); // lisible par l'utilisateur jetable
+  await rename(tmp, dir).catch(() => rm(tmp, { recursive: true, force: true })); // une autre requête a pu finir avant
+  return dir;
+}
+
+/** Rejoue `main` (test absent) ou un seul test, étape par étape. */
+export async function traceJava(code: string, test?: TestCase): Promise<TraceOutput> {
+  const failed = (error: string): TraceOutput => ({ steps: [], error, stopped: false });
+  if (javaMode() !== "local") return failed("La simulation 3D du code Java demande l'exécution locale (JAVA_RUNNER=local).");
+  const { files, error } = userSources(code);
+  if (error) return failed(error);
+  const main = test ? "__Runner" : findMainClass(code);
+  if (!main) return failed("Aucune méthode `public static void main(String[] args)` trouvée.");
+  try {
+    const tool = await tracerDir();
+    return await withJob(async (job) => {
+      const ce = await compileLocal(job, test ? [buildRunner([test]), ...files] : files);
+      if (ce) return failed(ce);
+      const r = await exec("java", ["-Dfile.encoding=UTF-8", "-Xmx256m", "-XX:-UsePerfData", "-cp", tool, "RcTracer", path.join(job.dir, "out"), main, test ? "__t0" : "main", "trace.json"], job, 25_000);
+      if (r.timedOut) return failed("Simulation trop longue : délai dépassé.");
+      const out = JSON.parse(await readFile(path.join(job.dir, "trace.json"), "utf8")) as TraceOutput;
+      const result = test ? parseRunnerOutput(r.stdout, [test])[0] : null;
+      if (result?.error && !out.stopped) out.error = result.error;
+      return out;
+    });
+  } catch (e) {
+    return failed((e as Error).message);
+  }
 }

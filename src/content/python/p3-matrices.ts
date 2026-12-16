@@ -14,7 +14,10 @@ const mod: Module = {
   tagline: "TD3 Ex. 3 & 6 + corrigé « somme creuse et chaînage » : triplet (n, m, d), conversions, somme, produit.",
   lesson: {
     summaryMarkdown: md`
-## Deux représentations d'une même matrice
+Ce chapitre suit le TD3 et sa correction « somme et chaînage » : deux façons de stocker une matrice, les conversions entre elles,
+la somme, l'affichage et, pour aller jusqu'au sujet type annale, le produit de deux matrices creuses.
+
+## 1. Deux représentations d'une même matrice
 
 \`\`\`
 1 0 0 3 0 0
@@ -24,7 +27,7 @@ const mod: Module = {
 0 0 0 0 0 0
 \`\`\`
 
-**Dense (liste de listes)** — chaque sous-liste est une ligne, \`M[i][j]\` est le coefficient ligne \`i\`, colonne \`j\` :
+**Dense (liste de listes)** — chaque sous-liste est une ligne ; \`M[i][j]\` est le coefficient ligne \`i\`, colonne \`j\` :
 
 \`\`\`python
 [[1, 0, 0, 3, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 8, 0, 0, 0], [4, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
@@ -37,10 +40,11 @@ et les valeurs **les seuls coefficients non nuls** :
 (5, 6, {(0, 0): 1, (0, 3): 3, (2, 2): 8, (3, 0): 4})
 \`\`\`
 
-Convention : **une clé absente vaut zéro**, et **on ne stocke jamais de zéro**. Les indices commencent à 0.
-La mémoire passe de $n \times m$ cases à $O(nnz)$ (*number of non-zeros*).
+Deux conventions à respecter dans **tous** les exercices : **une clé absente vaut zéro**, et **on ne stocke jamais de zéro**.
+Les indices commencent à 0. La mémoire passe de $n \times m$ cases à $O(nnz)$ (*number of non-zeros*).
+On garde \`n\` et \`m\` dans le triplet car le dictionnaire seul ne dit pas la taille (une dernière ligne nulle n'y laisse aucune trace).
 
-## Créer une matrice de zéros : le piège
+## 2. Créer une matrice de zéros : le piège
 
 \`\`\`python-run
 bon = [[0 for j in range(3)] for i in range(2)]   # 2 listes distinctes
@@ -51,7 +55,14 @@ print(bon)
 print(piege)
 \`\`\`
 
-## Conversions et somme
+\`[[0] * 3] * 2\` copie **la référence** de la ligne, pas la ligne (voir chapitre 1) : modifier une ligne les modifie toutes.
+
+## 3. Parcourir chaque représentation
+
+**Dense : une double boucle sur les indices.** Les dimensions se lisent sur la liste : \`n = len(M)\` lignes, \`m = len(M[0])\` colonnes —
+sauf si la matrice est vide (\`M[0]\` n'existe pas), d'où l'expression conditionnelle \`len(M[0]) if n > 0 else 0\`.
+
+**Creuse : une seule boucle sur les non-nuls.** Chaque élément de \`d.items()\` est un couple \`((i, j), v)\` qu'on déballe directement.
 
 \`\`\`python-run
 def dense_vers_creux(M):
@@ -60,46 +71,153 @@ def dense_vers_creux(M):
     d = {}
     for i in range(n):
         for j in range(m):
-            if M[i][j] != 0:
+            if M[i][j] != 0:              # on ne stocke jamais de zéro
                 d[(i, j)] = M[i][j]
     return (n, m, d)
 
 def creux_vers_dense(n, m, d):
     M = [[0 for j in range(m)] for i in range(n)]
-    for (i, j), v in d.items():
+    for (i, j), v in d.items():           # déballage de la clé (i, j)
         M[i][j] = v
     return M
 
 t = dense_vers_creux([[4, 0, -3], [0, 5, 0]])
 print(t)
-print(creux_vers_dense(*t))     # *t déballe le triplet en 3 arguments
+n, m, d = t                               # déballer le triplet
+print(creux_vers_dense(n, m, d))
+print(creux_vers_dense(*t))               # *t : passe les 3 éléments comme 3 arguments
 \`\`\`
 
-Pour la **somme creuse** : partir d'une **copie** de \`d1\` (\`d1.copy()\`, surtout pas \`d = d1\`), ajouter les coefficients de \`d2\`
-avec \`d.get(position, 0)\`, et **retirer** toute clé dont la somme vaut 0. Coût $O(k_1 + k_2)$ au lieu de $O(nm)$.
+**À manipuler** : \`i\` avance d'un cran pendant que \`j\` balaie toute la ligne. Changez les valeurs et comparez le nombre de tests au nombre de valeurs stockées.
 
-## Complexités
+\`\`\`viz
+matrice
+\`\`\`
 
-| Opération | Coût |
+> **À pratiquer →** [Conversions dense ↔ creux](exo:conversions-dense-creux)
+
+## 4. Somme de deux matrices creuses
+
+**Vérifier les tailles et lever une erreur.** Additionner une matrice $2 \times 3$ et une $3 \times 2$ n'a pas de sens : la fonction **lève une exception**
+avec \`raise ValueError("message")\`. L'exécution s'arrête là, et l'appelant voit l'erreur (les tests attendent \`raises ValueError\`).
+
+**L'algorithme :**
+1. partir d'une **copie** de \`d1\` (\`d1.copy()\` — surtout pas \`d = d1\`, qui abîmerait la première matrice) ;
+2. pour chaque position de \`d2\`, ajouter son coefficient à \`d.get(position, 0)\` ;
+3. si la somme vaut 0, **retirer** la clé (\`d.pop(position, None)\` ne plante pas si elle est absente), sinon l'enregistrer.
+
+\`\`\`python-run
+def ajoute(d, position, valeur):
+    total = d.get(position, 0) + valeur
+    if total != 0:
+        d[position] = total
+    else:
+        d.pop(position, None)      # convention : pas de zéro stocké
+
+d = {(0, 0): 4}
+ajoute(d, (0, 0), -4)              # 4 + (-4) = 0 → clé supprimée
+ajoute(d, (0, 1), 7)
+print(d)
+
+def verifie_tailles(t1, t2):
+    if t1[0] != t2[0] or t1[1] != t2[1]:
+        raise ValueError("Matrices de tailles differentes")
+    return "tailles compatibles"
+
+print(verifie_tailles((2, 3, {}), (2, 3, {})))
+try:
+    verifie_tailles((2, 3, {}), (3, 2, {}))
+except ValueError as e:
+    print("ValueError :", e)
+\`\`\`
+
+Coût : $O(k_1 + k_2)$ (la copie de \`d1\` puis un parcours de \`d2\`), au lieu de $O(nm)$ en dense.
+
+> **À pratiquer →** [Somme de deux matrices creuses](exo:somme-creuse)
+
+## 5. Chaîner les représentations (et mesurer le coût)
+
+La correction du TD3 demande \`somme_par_creux(L1, L2)\` : additionner deux matrices **denses** en passant par le creux.
+On **compose** les fonctions déjà écrites : \`dense_vers_creux\` (×2) → \`somme_creuse\` → \`creux_vers_dense\`.
+
+| Étape | Coût |
 |---|---|
 | dense → creux | $O(nm)$ (on regarde toutes les cases) |
+| somme creuse | $O(k_1 + k_2)$ |
 | creux → dense | $O(nm + nnz)$ |
-| somme creuse | $O(k_1 + k_2)$ en moyenne |
+| **total du chaînage** | $O(nm)$ |
 | somme dense directe | $O(nm)$ |
-| chaînage dense → creux → somme → dense | $O(nm)$ mais **plus de travail et de mémoire** qu'une addition directe |
+
+Même ordre de grandeur, mais le chaînage fait **plus de travail et utilise plus de mémoire** qu'une addition directe :
+le creux n'est rentable que si les matrices sont **déjà** stockées en creux.
+
+> **À pratiquer →** [Chaînage des représentations](exo:somme-par-creux)
+
+## 6. Afficher une matrice alignée
+
+Deux fonctions séparées, comme au TD : \`formater_dense\` **construit et renvoie** le texte (testable), \`afficher_dense\` se contente de l'**afficher**.
+
+- \`f"{v:>3}"\` écrit \`v\` **aligné à droite** sur 3 caractères ; la largeur peut être une variable : \`f"{v:>{largeur}}"\`.
+- \`" ".join(morceaux)\` recolle des **chaînes** avec un espace ; \`"\n".join(lignes)\` les met sur des lignes différentes.
+
+\`\`\`python-run
+largeur = 4
+ligne = [1, -30, 8]
+morceaux = [f"{v:>{largeur}}" for v in ligne]
+print(morceaux)                    # ['   1', ' -30', '   8']
+print(" ".join(morceaux))
+print("\n".join(["ligne 1", "ligne 2"]))
+\`\`\`
+
+> **À pratiquer →** [Affichage aligné d'une matrice](exo:afficher-dense)
+
+## 7. Produit de deux matrices creuses (type annale)
+
+Rappel : si $A$ est $n \times p$ et $B$ est $p \times m$, alors $C = A \times B$ est $n \times m$ et
+$C_{ij} = \sum_k A_{ik} \, B_{kj}$. Le produit n'existe que si **le nombre de colonnes de A = le nombre de lignes de B**.
+
+En creux, un terme $A_{ik} B_{kj}$ n'est non nul que si $(i, k)$ est dans \`dA\` **et** $(k, j)$ est dans \`dB\`, avec **le même \`k\`**.
+Plutôt que de tester toutes les paires, on **range d'abord B par ligne** : pour chaque \`k\`, la liste des \`(j, valeur)\` non nuls de la ligne \`k\`.
+
+\`\`\`python-run
+dB = {(0, 1): 2, (1, 0): 3, (1, 2): 5}
+
+B_par_ligne = {}
+for (k, j), v in dB.items():
+    B_par_ligne.setdefault(k, []).append((j, v))   # crée [] la 1re fois, puis ajoute
+print(B_par_ligne)                                  # {0: [(1, 2)], 1: [(0, 3), (2, 5)]}
+
+dA = {(0, 1): 4}                                    # A[0][1] = 4 : il faut la ligne k = 1 de B
+dC = {}
+for (i, k), va in dA.items():
+    for j, vb in B_par_ligne.get(k, []):            # ligne k de B (vide si absente)
+        dC[(i, j)] = dC.get((i, j), 0) + va * vb    # on CUMULE : plusieurs k peuvent contribuer
+print(dC)                                           # {(0, 0): 12, (0, 2): 20}
+\`\`\`
+
+\`d.setdefault(k, [])\` renvoie \`d[k]\` s'il existe, sinon crée \`d[k] = []\` et le renvoie : on peut enchaîner \`.append\`.
+À la fin, des contributions peuvent s'annuler : on **filtre** les zéros pour respecter la convention, par exemple avec
+\`{cle: v for cle, v in dC.items() if v != 0}\` (dictionnaire en compréhension).
+
+> **À pratiquer →** [Produit de deux matrices creuses](exo:produit-creux)
 `,
     cheatSheetTable: {
-      caption: "Opérations utiles sur les triplets",
+      caption: "Opérations utiles sur les matrices",
       headers: ["Écriture", "Rôle"],
       rows: [
-        ["n, m, d = t", "déballer un triplet"],
-        ["d.get((i, j), 0)", "coefficient (i, j), 0 si absent"],
-        ["d.pop((i, j), None)", "retirer une clé sans erreur si absente"],
-        ["for (i, j), v in d.items():", "parcourir les seuls non-nuls"],
         ["[[0 for j in range(m)] for i in range(n)]", "matrice n × m de zéros (lignes distinctes)"],
+        ["n = len(M); m = len(M[0]) if n > 0 else 0", "dimensions d'une matrice dense"],
+        ["n, m, d = t", "déballer un triplet"],
         ["creux_vers_dense(*t)", "passer les 3 éléments du triplet en arguments"],
+        ["for (i, j), v in d.items():", "parcourir les seuls non-nuls"],
+        ["d.get((i, j), 0)", "coefficient (i, j), 0 si absent"],
+        ["d1.copy()", "copie (indispensable avant de modifier)"],
+        ["d.pop((i, j), None)", "retirer une clé sans erreur si absente"],
+        ["raise ValueError(\"...\")", "refuser des tailles incompatibles"],
         ["f\"{v:>{largeur}}\"", "aligner un nombre à droite sur largeur caractères"],
-        ["d.setdefault(k, []).append(x)", "indexer par ligne (produit creux)"],
+        ["\" \".join(l) / \"\\n\".join(l)", "recoller des chaînes (espace / retour à la ligne)"],
+        ["d.setdefault(k, []).append(x)", "indexer B par ligne (produit creux)"],
+        ["{c: v for c, v in d.items() if v != 0}", "retirer les zéros d'un dictionnaire"],
       ],
     },
     memoryNote: md`
@@ -118,7 +236,9 @@ résultat : (2, 3, {(0,2): -3, (1,1): 7, (0,1): 7})
 - \`d = d1\` puis modifier \`d\` → on **abîme** la première matrice (aliasing). Utiliser \`d1.copy()\`.
 - Laisser \`(0,0): 0\` dans le résultat : la matrice est numériquement juste mais la **convention creuse** est violée.
 - \`[[0] * m] * n\` : toutes les lignes sont le même objet.
-- Additionner des matrices de tailles différentes → lever \`ValueError\`.
+- \`len(M[0])\` sur une matrice vide → \`IndexError\`.
+- Produit : écrire \`dC[(i, j)] = va * vb\` au lieu de **cumuler** avec \`dC.get((i, j), 0) + ...\` → on perd des termes de la somme.
+- Produit : tester \`pA != pB\` (colonnes de A / lignes de B), pas \`nA != nB\`.
 `,
     interactiveExampleCode: md`
 def somme_creuse(t1, t2):

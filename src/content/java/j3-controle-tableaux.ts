@@ -9,22 +9,10 @@ const mod: Module = {
   tagline: "TD 4, 5, 6 : comptage for / do-while, nombre premier, appréciations, mois (switch), tri décroissant, transposée, cube 3D, nombre mystère.",
   lesson: {
     summaryMarkdown: md`
-## Conditions
+Ce chapitre couvre les TD 4, 5 et 6 : boucles, conditions, \`switch\`, arithmétique entière, puis tableaux à 1, 2 et 3 dimensions.
+Les sept exercices de l'arène sont reliés à leur section.
 
-\`\`\`java
-if (note <= 9) {
-    appreciation = "Non acquis";
-} else if (note <= 12) {
-    appreciation = "En cours d'acquisition";
-} else {
-    appreciation = "Acquis";
-}
-\`\`\`
-
-Le \`switch\` compare une valeur à des constantes ; **sans \`break\`**, l'exécution « tombe » dans le cas suivant.
-\`default\` traite toutes les autres valeurs (ex. un mois 13 est **refusé** car aucun \`case\` ne correspond).
-
-## Boucles
+## 1. Boucles : \`for\`, \`while\`, \`do … while\`
 
 | Boucle | Quand l'utiliser | Particularité |
 |---|---|---|
@@ -32,75 +20,238 @@ Le \`switch\` compare une valeur à des constantes ; **sans \`break\`**, l'exéc
 | \`while (condition) { ... }\` | on ne sait pas combien de tours | peut faire **0** tour |
 | \`do { ... } while (condition);\` | il faut au moins un passage (saisie) | fait **au moins 1** tour |
 
+**Construire un résultat dans une boucle.** Au lieu d'afficher, les exercices demandent de **renvoyer** une chaîne : on part de \`""\`,
+on concatène à chaque tour, et \`trim()\` retire l'espace final.
+
 \`\`\`java-run
 public class Boucles {
-    public static void main(String[] args) {
-        for (int i = 1; i <= 10; i += 2) {
-            System.out.print(i + " ");
+    public static String compter(int debut, int fin, int pas) {
+        String res = "";
+        for (int i = debut; i <= fin; i += pas) {
+            res = res + i + " ";
         }
-        System.out.println();
+        return res.trim();
+    }
+
+    public static void main(String[] args) {
+        System.out.println(compter(1, 10, 2));     // "1 3 5 7 9"
         int j = 10;
         do {
             System.out.print(j + " ");    // s'exécute une fois même si j > 5
             j++;
         } while (j <= 5);
         System.out.println();
+        System.out.println("[" + compter(10, 5, 1) + "]");   // for : 0 tour → ""
     }
 }
 \`\`\`
 
-## Tableaux
+> **À pratiquer →** [Comptage par pas de 1, 2 puis 5](exo:comptage-for-dowhile)
+
+## 2. Arithmétique entière : \`%\` et \`/\`
+
+Entre deux \`int\`, \`/\` est la **division entière** et \`%\` le **reste** :
+
+| Expression | Valeur | Usage |
+|---|---|---|
+| \`17 % 5\` | \`2\` | reste de la division |
+| \`n % d == 0\` | \`true\` si \`d\` divise \`n\` | tester un diviseur |
+| \`n % 10\` | chiffre des **unités** | \`7462319 % 10 = 9\` |
+| \`n / 10\` | \`n\` sans son dernier chiffre | \`7462319 / 10 = 746231\` |
+
+**Nombre premier** : \`n ≥ 2\` sans diviseur entre 2 et \`n - 1\`. Il suffit de tester \`d\` tant que \`d * d <= n\` : si \`n = a × b\`, l'un des deux est \`≤ √n\`.
+Dès qu'un diviseur est trouvé, on peut **sortir de la méthode** avec \`return false\` : inutile de continuer.
+
+\`\`\`java-run
+public class Arith {
+    public static boolean estPremier(int n) {
+        if (n < 2) return false;
+        for (int d = 2; d * d <= n; d++) {
+            if (n % d == 0) return false;      // sortie anticipée
+        }
+        return true;                           // aucun diviseur trouvé
+    }
+
+    public static int chiffre(int n, int rang) {   // rang 0 = unités, 1 = dizaines…
+        for (int i = 0; i < rang; i++) n = n / 10;
+        return n % 10;
+    }
+
+    public static void main(String[] args) {
+        System.out.println(estPremier(97) + " " + estPremier(91));   // 91 = 7 × 13
+        System.out.println(chiffre(7462319, 0) + " " + chiffre(7462319, 4));
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Nombre premier](exo:nombre-premier) · [Le nombre mystère](exo:nombre-mystere)
+
+## 3. Conditions et \`switch\`
+
+**Intervalles** : une cascade \`if / else if\` teste les cas **dans l'ordre** ; arrivé au 2e test, on sait déjà que le 1er est faux.
+\`&&\` (et), \`||\` (ou) et \`!\` (non) combinent les conditions : l'intervalle \`]9, 12]\` s'écrit \`note > 9 && note <= 12\`.
+
+\`\`\`java
+if (note < 0 || note > 20) {
+    return "Note invalide";         // on élimine d'abord les cas impossibles
+} else if (note <= 9) {
+    return "Non acquis";
+} else if (note <= 12) {            // ici note > 9 est déjà acquis
+    return "En cours d'acquisition";
+} else {
+    return "Acquis";
+}
+\`\`\`
+
+**\`switch\`** compare une valeur à des constantes. Sans \`break\`, l'exécution « tombe » dans le cas suivant ;
+mais un \`return\` quitte la méthode, donc \`case 1: return "janvier";\` n'a pas besoin de \`break\`. \`default\` traite toutes les autres valeurs.
+
+\`\`\`java-run
+public class Mois {
+    public static String nomMois(int n) {
+        switch (n) {
+            case 1: return "janvier";
+            case 2: return "février";
+            case 12: return "décembre";
+            default: return "Refusé : " + n;
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(nomMois(2) + " / " + nomMois(13));
+        System.out.println("dupont".toUpperCase());    // utile pour la fiche de l'exercice
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Appréciation d'une note et numéro de mois](exo:appreciation-mois)
+
+## 4. Tableaux à une dimension
 
 \`\`\`java
 int[] t = new int[7];                       // 7 cases à 0
 int[] valeurs = {1, 0, 3, 4, 2, 9, 5};      // initialisation directe
-int[][] m = new int[3][3];                  // matrice 3 × 3 : m[ligne][colonne]
-int[][] a = {{3, 0, 1}, {1, 4, 0}, {2, 5, 1}};
-int[][][] cube = new int[3][3][3];          // couches × lignes × colonnes
 \`\`\`
 
-- Taille fixe : \`t.length\` (pas de parenthèses) ; \`m.length\` = nombre de lignes, \`m[0].length\` = nombre de colonnes.
-- Indices de \`0\` à \`length - 1\`, sinon \`ArrayIndexOutOfBoundsException\`.
-- Un tableau est un **objet** : \`int[] u = t;\` ne copie pas (utiliser \`t.clone()\`).
-- Parcours « for-each » : \`for (int v : t) { ... }\` (lecture seule de la case).
+- Taille fixe : \`t.length\` (sans parenthèses). Indices de \`0\` à \`length - 1\`, sinon \`ArrayIndexOutOfBoundsException\`.
+- Un tableau est un **objet** : une méthode qui le reçoit peut le **modifier** (comme une liste Python).
+- Échanger deux cases demande une variable temporaire : \`int tmp = t[i]; t[i] = t[j]; t[j] = tmp;\`
 
-## Transposée
+**Trier du plus grand au plus petit** : c'est le tri par sélection du chapitre Python 4, en cherchant le **maximum** au lieu du minimum.
 
-$({}^tA)_{ij} = A_{ji}$ : la ligne \`i\` de la transposée est la colonne \`i\` de \`A\`. Pour une matrice $n \times p$, la transposée est $p \times n$.
+\`\`\`java-run
+import java.util.Arrays;
+
+public class Tri {
+    public static void main(String[] args) {
+        int[] t = {1, 0, 3, 4, 2, 9, 5};
+        for (int i = 0; i < t.length - 1; i++) {
+            int iMax = i;
+            for (int j = i + 1; j < t.length; j++) {
+                if (t[j] > t[iMax]) iMax = j;      // indice du plus grand de t[i..]
+            }
+            int tmp = t[i]; t[i] = t[iMax]; t[iMax] = tmp;
+        }
+        System.out.println(Arrays.toString(t));
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Trier {1, 0, 3, 4, 2, 9, 5} du plus grand au plus petit](exo:tri-decroissant)
+
+## 5. Tableaux à deux dimensions : la transposée
+
+\`int[][] m = new int[n][p];\` : \`n\` lignes, \`p\` colonnes ; \`m[i][j]\` = ligne \`i\`, colonne \`j\`.
+\`m.length\` = nombre de lignes, \`m[0].length\` = nombre de colonnes.
+
+$({}^tA)_{ij} = A_{ji}$ : la ligne \`i\` de la transposée est la colonne \`i\` de \`A\`. Pour une matrice $n \times p$, la transposée est $p \times n$ :
+attention à créer \`new int[p][n]\`, pas \`new int[n][p]\`.
 
 \`\`\`java-run
 import java.util.Arrays;
 
 public class Transposee {
     public static void main(String[] args) {
-        int[][] a = {{3, 0, 1}, {1, 4, 0}, {2, 5, 1}};
-        int[][] t = new int[a[0].length][a.length];
+        int[][] a = {{3, 0, 1}, {1, 4, 0}};             // 2 × 3
+        int[][] t = new int[a[0].length][a.length];      // 3 × 2
         for (int i = 0; i < a.length; i++) {
             for (int j = 0; j < a[0].length; j++) {
                 t[j][i] = a[i][j];
             }
         }
-        for (int[] ligne : t) {
-            System.out.println(Arrays.toString(ligne));
-        }
+        System.out.println(Arrays.deepToString(t));
     }
 }
 \`\`\`
+
+> **À pratiquer →** [Transposée d'une matrice](exo:transposee)
+
+## 6. Tableaux à trois dimensions et affichage avec \`StringBuilder\`
+
+\`int[][][] cube = new int[3][3][3];\` : **couches × lignes × colonnes**. On le remplit avec trois boucles imbriquées et un compteur qui augmente à chaque case.
+
+Pour **renvoyer** un affichage sur plusieurs lignes, on assemble le texte dans un \`StringBuilder\` (modifiable, plus efficace que \`+\` en boucle — voir chapitre 4) :
+\`sb.append(x)\` ajoute à la fin, \`"\n"\` passe à la ligne, \`sb.toString()\` donne la \`String\` finale.
+
+\`\`\`java-run
+public class Cube {
+    public static void main(String[] args) {
+        int[][][] cube = new int[2][2][2];
+        int valeur = 1;
+        for (int c = 0; c < 2; c++)
+            for (int l = 0; l < 2; l++)
+                for (int k = 0; k < 2; k++)
+                    cube[c][l][k] = valeur++;
+
+        StringBuilder sb = new StringBuilder();
+        for (int c = 0; c < cube.length; c++) {
+            sb.append("Couche ").append(c).append(" :\n");
+            for (int l = 0; l < cube[c].length; l++) {
+                for (int k = 0; k < cube[c][l].length; k++) {
+                    if (k > 0) sb.append(" ");       // espace ENTRE les nombres seulement
+                    sb.append(cube[c][l][k]);
+                }
+                sb.append("\n");
+            }
+        }
+        System.out.println(sb.toString().trim());
+    }
+}
+\`\`\`
+
+**À manipuler** : écartez les couches et suivez quel indice change à chaque affectation.
+
+\`\`\`viz
+cube
+\`\`\`
+
+> **À pratiquer →** [Cube 3 × 3 × 3 incrémental](exo:cube-3d)
+
+## 7. Recherche exhaustive : le nombre mystère (TD 6)
+
+Quand l'espace des solutions est petit (ici les 9 000 000 nombres à 7 chiffres), on peut **tout essayer** :
+une méthode \`verifie(n)\` traduit chaque indice de l'énoncé en condition sur les chiffres (section 2), et une boucle renvoie le premier \`n\` qui convient.
+Découper ainsi (\`chiffre\` → \`verifie\` → \`trouver\`) permet de tester chaque morceau séparément.
+
+> **À pratiquer →** [Le nombre mystère à sept chiffres](exo:nombre-mystere)
 `,
     cheatSheetTable: {
-      caption: "Boucles & tableaux",
+      caption: "Boucles, arithmétique & tableaux",
       headers: ["Écriture", "Effet"],
       rows: [
-        ["for (int i = 0; i < t.length; i++)", "parcours par indice"],
-        ["for (int v : t)", "parcours des valeurs"],
-        ["while (!saisie.equals(\"lu et approuvé\"))", "répéter jusqu'à une condition"],
+        ["for (int i = a; i <= b; i += pas)", "boucle avec pas"],
         ["do { ... } while (cond);", "au moins un passage"],
-        ["break / continue", "sortir de la boucle / passer au tour suivant"],
-        ["switch (n) { case 1: ...; break; default: ... }", "choix multiple"],
-        ["int[][] m = new int[n][p]", "matrice n lignes, p colonnes"],
-        ["m[i][j]", "ligne i, colonne j"],
-        ["Arrays.toString(t) / Arrays.deepToString(m)", "affichage"],
+        ["res = res + i + \" \"; ... res.trim()", "construire puis nettoyer une chaîne"],
+        ["n % d == 0", "d divise n"],
+        ["n % 10 / n / 10", "chiffre des unités / retirer le dernier chiffre"],
+        ["for (int d = 2; d * d <= n; d++)", "diviseurs jusqu'à √n"],
+        ["note > 9 && note <= 12", "intervalle ]9, 12]"],
+        ["switch (n) { case 1: return \"...\"; default: ... }", "choix multiple (return : pas besoin de break)"],
+        ["t.length / m.length / m[0].length", "taille / lignes / colonnes"],
         ["int tmp = t[i]; t[i] = t[j]; t[j] = tmp;", "échange de deux cases"],
+        ["new int[p][n]", "transposée d'une matrice n × p"],
+        ["new int[c][l][k]", "tableau 3D"],
+        ["sb.append(x).append(\"\\n\"); sb.toString()", "assembler un texte multiligne"],
+        ["Arrays.toString(t) / Arrays.deepToString(m)", "affichage d'un tableau"],
       ],
     },
     memoryNote: md`

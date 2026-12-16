@@ -6,10 +6,13 @@ const mod: Module = {
   language: "java",
   chapterNumber: 4,
   title: "Chaînes de caractères & collections (ArrayList, HashMap)",
-  tagline: "String, StringBuilder, Math ; tableau vs ArrayList ; HashMap — avec les exercices des TD Python refaits en Java.",
+  tagline: "String et StringBuilder, tableau vs ArrayList, HashMap — les exercices des TD Python refaits en Java.",
   lesson: {
     summaryMarkdown: md`
-## La classe String
+Ce chapitre traduit en Java ce que vous savez faire en Python avec les chaînes, les listes et les dictionnaires :
+\`String\` et \`StringBuilder\`, \`ArrayList\`, \`HashMap\`. Les quatre exercices de l'arène reprennent les sections 1 à 4.
+
+## 1. La classe \`String\` et la comparaison de chaînes
 
 Une \`String\` est **immuable** (comme en Python) : chaque méthode renvoie une **nouvelle** chaîne.
 
@@ -17,55 +20,111 @@ Une \`String\` est **immuable** (comme en Python) : chaque méthode renvoie une 
 |---|---|---|
 | \`length()\` | \`"POO".length()\` | \`3\` |
 | \`charAt(i)\` | \`"POO".charAt(0)\` | \`'P'\` |
-| \`substring(d, f)\` | \`"Bonjour".substring(0, 3)\` | \`"Bon"\` (f exclu) |
-| \`indexOf(s)\` | \`"UFR27:L2".indexOf(":")\` | \`5\` (-1 si absent) |
-| \`split(sep)\` | \`"a:b:c".split(":")\` | \`{"a", "b", "c"}\` |
-| \`trim()\` | \`"  ok "\` → | \`"ok"\` |
+| \`substring(d, f)\` / \`substring(d)\` | \`"Bonjour".substring(0, 3)\` | \`"Bon"\` (f exclu) / jusqu'à la fin |
+| \`trim()\` | \`"  ok "\` | \`"ok"\` |
+| \`toUpperCase()\` / \`toLowerCase()\` | \`"Oui".toLowerCase()\` | \`"oui"\` |
+| \`replace(a, b)\` | \`"a b c".replace(" ", "")\` | \`"abc"\` |
 | \`equals\` / \`equalsIgnoreCase\` | \`"Oui".equalsIgnoreCase("oui")\` | \`true\` |
-| \`toUpperCase()\` / \`toLowerCase()\` | | |
-| \`startsWith(p)\` / \`contains(s)\` | \`"# note".startsWith("#")\` | \`true\` |
+| \`compareTo\` | \`"Ana".compareTo("Bob")\` | négatif : \`"Ana"\` vient **avant** |
 
-**Jamais \`==\` pour comparer le contenu de deux chaînes** : \`==\` compare les références.
+**Jamais \`==\` pour comparer le contenu de deux chaînes** : \`==\` compare les références (voir « Schéma mémoire »).
 
-## StringBuilder
-
-Concaténer avec \`+\` dans une boucle recopie toute la chaîne à chaque tour ($O(n^2)$). \`StringBuilder\` est **modifiable** :
+**Une boucle à double condition (TD 4, « lu et approuvé »).** On avance tant qu'il **reste** des saisies **et** que la saisie courante n'est pas la bonne.
+L'ordre compte : \`&&\` n'évalue la 2e condition que si la 1re est vraie, donc \`saisies[i]\` n'est jamais lu hors du tableau.
 
 \`\`\`java-run
-public class Majuscules {
+public class Saisie {
     public static void main(String[] args) {
-        String s = "l'objectif est de trouver dans un texte non";
-        StringBuilder sb = new StringBuilder();
-        for (String mot : s.split(" ")) {
-            if (mot.isEmpty()) continue;
+        String[] saisies = {"ok", "Lu et approuve", "  lu et approuvé "};
+        int i = 0;
+        while (i < saisies.length && !saisies[i].trim().equalsIgnoreCase("lu et approuvé")) {
+            i++;
+        }
+        System.out.println(i < saisies.length ? "accepté à l'essai " + (i + 1) : "jamais accepté");
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Écrire « lu et approuvé » pour sortir](exo:lu-et-approuve)
+
+## 2. Découper et reconstruire : \`split\` et \`StringBuilder\`
+
+\`s.split(" ")\` découpe sur **un** espace : \`"a  b"\` donne \`{"a", "", "b"}\`. Pour découper sur **un ou plusieurs** espaces, on écrit
+\`s.trim().split("\\s+")\` (une expression régulière : \`\s\` = un blanc, \`+\` = au moins un).
+
+Concaténer avec \`+\` dans une boucle recopie toute la chaîne à chaque tour ($O(n^2)$). \`StringBuilder\` est une chaîne **modifiable** :
+\`append(x)\` ajoute à la fin, \`reverse()\` inverse, \`toString()\` renvoie la \`String\` finale.
+
+\`\`\`java-run
+public class Texte {
+    public static void main(String[] args) {
+        String s = "  l'objectif   est de TROUVER ";
+        String[] mots = s.trim().split("\\s+");
+
+        StringBuilder sb = new StringBuilder();              // 1re lettre en majuscule
+        for (String mot : mots) {
             sb.append(Character.toUpperCase(mot.charAt(0)))
               .append(mot.substring(1).toLowerCase())
               .append(' ');
         }
         System.out.println(sb.toString().trim());
-        System.out.println(new StringBuilder("radar").reverse());
+
+        StringBuilder inv = new StringBuilder();             // mots dans l'ordre inverse
+        for (int i = mots.length - 1; i >= 0; i--) {
+            inv.append(mots[i]).append(' ');
+        }
+        System.out.println(inv.toString().trim());
+
+        String t = "Esope reste ici et se repose".replace(" ", "").toLowerCase();
+        System.out.println(t.equals(new StringBuilder(t).reverse().toString()));   // palindrome
     }
 }
 \`\`\`
 
-## La classe Math
+> **À pratiquer →** [Majuscules, inversion et palindromes](exo:chaines-stringbuilder)
 
-Méthodes **statiques** : \`Math.pow(a, b)\`, \`Math.sqrt(x)\`, \`Math.abs(x)\`, \`Math.max(a, b)\`, \`Math.round(x)\`,
-\`Math.cos(t)\`, \`Math.sin(t)\`, \`Math.atan2(y, x)\` (angle en radians dans $]-\pi, \pi]$), \`Math.PI\`.
+## 3. \`ArrayList\` : la liste de Java
 
-## Tableau ou ArrayList ?
-
-| | \`int[]\` | \`ArrayList<Integer>\` |
+| | \`String[]\` | \`ArrayList<String>\` |
 |---|---|---|
 | Taille | fixe (\`length\`) | variable (\`size()\`) |
 | Accès | \`t[i]\` | \`l.get(i)\` / \`l.set(i, v)\` |
-| Ajout | impossible | \`l.add(v)\`, \`l.add(i, v)\` |
-| Suppression | impossible | \`l.remove(i)\` / \`l.remove(Integer.valueOf(v))\` |
+| Ajout | impossible | \`l.add(v)\` |
+| Présence | boucle à écrire | \`l.contains(v)\` (utilise \`equals\`) |
+| Suppression | impossible | \`l.remove(v)\` → \`true\` si un élément a été retiré |
 | Éléments | primitifs ou objets | **objets** seulement (\`Integer\`, pas \`int\`) |
 
-## HashMap<K, V>
+\`l.remove(v)\` ne retire que la **première** occurrence et renvoie un booléen : \`while (l.remove(v)) { n++; }\` retire **toutes** les occurrences en les comptant.
+\`Collections.sort(l)\` trie la liste **en place** (ordre alphabétique pour des \`String\`).
 
-Le dictionnaire de Java : accès en $O(1)$ en moyenne.
+Un paramètre peut être déclaré \`List<String>\` (le type général) : la méthode accepte alors une \`ArrayList\` comme toute autre liste.
+
+\`\`\`java-run
+import java.util.*;
+
+public class Registre {
+    public static void main(String[] args) {
+        ArrayList<String> registre = new ArrayList<>();
+        registre.add("Bob"); registre.add("Alice"); registre.add("Bob");
+        if (!registre.contains("Chloé")) registre.add("Chloé");
+        System.out.println(registre + " taille " + registre.size());
+
+        int n = 0;
+        while (registre.remove("Bob")) n++;
+        System.out.println(n + " retrait(s) → " + registre);
+
+        Collections.sort(registre);
+        System.out.println(registre);
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Registre d'absences avec ArrayList et HashMap](exo:arraylist-registre)
+
+## 4. \`HashMap<K, V>\` : le dictionnaire de Java
+
+Même schéma de comptage qu'en Python (chapitre Python 2), avec d'autres noms :
+\`d.get(k, 0)\` devient \`m.getOrDefault(k, 0)\`, \`d[k] = v\` devient \`m.put(k, v)\`, \`for k, v in d.items()\` devient une boucle sur \`m.entrySet()\`.
 
 \`\`\`java-run
 import java.util.*;
@@ -74,18 +133,36 @@ public class Occurrences {
     public static void main(String[] args) {
         String texte = "bonjour à tous bonjour tous tous bonjour";
         Map<String, Integer> occ = new HashMap<>();
-        for (String mot : texte.split(" ")) {
-            occ.put(mot, occ.getOrDefault(mot, 0) + 1);   // ≈ d.get(mot, 0) + 1
+        for (String mot : texte.split("\\s+")) {
+            occ.put(mot, occ.getOrDefault(mot, 0) + 1);
         }
-        System.out.println(occ.get("tous"));
-        for (Map.Entry<String, Integer> e : new TreeMap<>(occ).entrySet()) {
-            System.out.println(e.getKey() + " : " + e.getValue());
+
+        String meilleur = null;                     // maximum + départage alphabétique
+        int max = 0;
+        for (Map.Entry<String, Integer> e : occ.entrySet()) {
+            int n = e.getValue();
+            if (n > max || (n == max && e.getKey().compareTo(meilleur) < 0)) {
+                max = n;
+                meilleur = e.getKey();
+            }
         }
+        System.out.println(meilleur + " (" + max + " fois)");   // bonjour et tous : 3 fois → bonjour
+
+        ArrayList<String> frequents = new ArrayList<>();       // filtrer les entrées
+        for (Map.Entry<String, Integer> e : occ.entrySet()) {
+            if (e.getValue() >= 3) frequents.add(e.getKey());
+        }
+        Collections.sort(frequents);
+        System.out.println(frequents);
     }
 }
 \`\`\`
 
-Une \`HashMap\` n'a **pas d'ordre** garanti ; \`TreeMap\` trie par clé, \`LinkedHashMap\` garde l'ordre d'insertion.
+- Une \`HashMap\` n'a **pas d'ordre** garanti : pour un résultat stable, trier les clés (\`Collections.sort\`) ou utiliser une \`TreeMap\` (triée par clé).
+- **Départager des ex aequo** : \`e.getKey().compareTo(meilleur) < 0\` garde la clé qui vient en premier dans l'ordre alphabétique.
+  Le test n'est atteint que si \`n == max\`, donc jamais avec \`meilleur == null\` (dès le 1er tour, \`n > 0 = max\`).
+
+> **À pratiquer →** [Occurrences des mots avec HashMap](exo:hashmap-occurrences) · [Registre d'absences avec ArrayList et HashMap](exo:arraylist-registre)
 `,
     cheatSheetTable: {
       caption: "Python ↔ Java",
@@ -93,17 +170,20 @@ Une \`HashMap\` n'a **pas d'ordre** garanti ; \`TreeMap\` trie par clé, \`Linke
       rows: [
         ["len(s) / s[i]", "s.length() / s.charAt(i)"],
         ["s[d:f]", "s.substring(d, f)"],
-        ["s.split(':')", "s.split(\":\")  → String[]"],
-        ["' '.join(l)", "String.join(\" \", l)"],
-        ["s.strip()", "s.trim()"],
-        ["l = []; l.append(x)", "List<Integer> l = new ArrayList<>(); l.add(x);"],
+        ["s.split()", "s.trim().split(\"\\\\s+\")  → String[]"],
+        ["s.strip() / s.lower()", "s.trim() / s.toLowerCase()"],
+        ["s == t (contenu)", "s.equals(t) / s.equalsIgnoreCase(t)"],
+        ["s < t (ordre alphabétique)", "s.compareTo(t) < 0"],
+        ["s[::-1]", "new StringBuilder(s).reverse().toString()"],
+        ["' '.join(l)", "StringBuilder + append, ou String.join(\" \", l)"],
+        ["l = []; l.append(x)", "ArrayList<String> l = new ArrayList<>(); l.add(x);"],
         ["len(l) / l[i]", "l.size() / l.get(i)"],
         ["x in l", "l.contains(x)"],
+        ["l.remove(x)", "l.remove(x)  → boolean"],
+        ["l.sort()", "Collections.sort(l)"],
         ["d = {}; d[k] = v", "Map<K, V> d = new HashMap<>(); d.put(k, v);"],
         ["d.get(k, 0)", "d.getOrDefault(k, 0)"],
-        ["k in d", "d.containsKey(k)"],
-        ["for k, v in d.items()", "for (Map.Entry<K, V> e : d.entrySet())"],
-        ["sorted(l)", "Collections.sort(l)  (en place)"],
+        ["for k, v in d.items()", "for (Map.Entry<K, V> e : d.entrySet())  e.getKey(), e.getValue()"],
       ],
     },
     memoryNote: md`
@@ -141,7 +221,6 @@ public class Registre {
         }
         System.out.println(absences);
         System.out.println("Bob sanctionné ? " + (absences.get("Bob") >= 3));
-        System.out.println("sqrt(3² + 4²) = " + Math.sqrt(Math.pow(3, 2) + Math.pow(4, 2)));
     }
 }
 `,

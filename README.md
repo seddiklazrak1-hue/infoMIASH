@@ -56,3 +56,35 @@ Pour chaque module : index des quiz valides, exemples du cours exécutables, ≥
 | non défini en production | exécution Java désactivée. |
 
 Ne déployez jamais l'app publiquement avec `JAVA_RUNNER=local`.
+
+## Labo 3D
+
+Six animations manipulables (`/labo-3d`, et dans les cours concernés) : références et mutabilité, double boucle sur une matrice, triple boucle sur un cube, tris, arbre d'appels de Fibonacci, parcours de graphe.
+
+- `src/lib/viz/traces.ts` : exécution précalculée, étape par étape (ligne de code, variables, explication). Sans dépendance 3D.
+- `src/lib/viz/registry.ts` : catalogue des animations.
+- `src/components/viz/engine.tsx` : ressorts, caméra, textes, canvas (rendu à la demande : rien n'est recalculé quand rien ne bouge).
+- `src/components/viz/Shell.tsx` : lecteur, code synchronisé, variables, plein écran.
+- `src/components/viz/scenes/` : une scène par fichier.
+
+Pour en ajouter une : une trace, une scène, une entrée dans `registry.ts` et `Viz.tsx`, puis un bloc ` ```viz ` contenant son identifiant dans la leçon. `npm run verify:content` refuse un identifiant inconnu.
+
+### Rejouer l'exécution réelle (arène et mini-éditeurs)
+
+« Voir mon erreur en 3D » rejoue le code de l'élève sur le test raté. Rien n'est à écrire par exercice :
+
+1. **Enregistrement**, ligne par ligne, de la mémoire : `run_trace` dans `public/py/harness.py` (`sys.settrace`) et `src/lib/java/tracer.ts` (JDI, le débogueur du JDK). Même format : `TraceOutput` dans `src/lib/types.ts`. En Java, exécution locale uniquement (`JAVA_RUNNER=local`).
+2. **Analyse** dans `src/lib/viz/memory.ts` : explication de chaque étape, comparaison obtenu / attendu, ligne qui a écrit la mauvaise valeur, indice hors limites, boucle ou récursion infinie.
+3. **Scène** : `src/components/viz/MemoryScene.tsx`.
+
+Au-delà de 600 étapes, seuls le début et la fin sont gardés. Après une modification du harnais ou des exemples : `npm run build:traces`.
+
+## Comptes, points et classement
+
+Barème (`src/lib/points.ts`) : 5 points au premier essai, 3 au deuxième, 1 ensuite ; une seule fois par exercice, et 0 si la solution a été affichée avant. Connecté, « Soumettre » envoie le code à `/api/soumissions` : **le serveur rejoue tous les tests** et lui seul attribue les points. Sans compte, tout reste utilisable en Python, sans points.
+
+- Base SQLite (module `node:sqlite`) : `data/reviscode.db`, ou `DATA_DIR`. Tout est dans `src/lib/server/db.ts`.
+- Comptes : pseudo et mot de passe (scrypt), session par cookie. Gestion : `node scripts/admin.ts liste | mot-de-passe <pseudo> | supprimer <pseudo> | sauvegarde`.
+- Exécution du code : `src/lib/server/execute.ts`. En local, directement sur votre machine ; en ligne, dans le conteneur `runner`.
+
+Mise en ligne : [DEPLOIEMENT.md](DEPLOIEMENT.md).

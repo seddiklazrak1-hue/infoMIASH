@@ -18,7 +18,7 @@ async function init() {
 }
 
 self.onmessage = async (event) => {
-  const { id, type, code, tests, files } = event.data;
+  const { id, type, code, tests, test, files } = event.data;
   try {
     if (!ready) {
       ready = init();
@@ -42,11 +42,13 @@ self.onmessage = async (event) => {
       self.postMessage({ id, ok: true, result: null });
       return;
     }
-    const fn = pyodide.globals.get(type === "test" ? "run_tests" : "run_script");
+    const fn = pyodide.globals.get({ test: "run_tests", trace: "run_trace" }[type] || "run_script");
     const raw =
       type === "test"
         ? fn(code, JSON.stringify(tests), JSON.stringify(files || {}))
-        : fn(code, JSON.stringify(files || {}));
+        : type === "trace"
+          ? fn(code, test ? JSON.stringify(test) : "", JSON.stringify(files || {}))
+          : fn(code, JSON.stringify(files || {}));
     fn.destroy();
     self.postMessage({ id, ok: true, result: JSON.parse(raw) });
   } catch (err) {

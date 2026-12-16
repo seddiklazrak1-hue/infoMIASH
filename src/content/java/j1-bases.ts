@@ -9,33 +9,121 @@ const mod: Module = {
   tagline: "TD 1 à TD 5 : JVM et bytecode, structure d'un programme, identificateurs, Scanner, opérateurs composés, ++i / i++, ternaire.",
   lesson: {
     summaryMarkdown: md`
-## Procédural ou orienté objet ? (TD 1, questions de cours)
+Ce chapitre couvre les TD 1 à 5 « bases » : la structure d'un programme Java, les méthodes \`static\`, les types et conversions,
+les opérateurs du TD 4 et les règles d'écriture des identificateurs. Les trois exercices de l'arène reprennent les sections 3 à 6.
 
-- **Programmation procédurale** : le programme est une suite de **fonctions** qui agissent sur des données séparées (C, Pascal, vos scripts Python du S3).
-- **Programmation orientée objet (POO)** : le programme est organisé en **classes** qui regroupent **données (attributs)** et **comportements (méthodes)** ; on manipule des **objets**, instances de ces classes (Java, C++, Python avec \`class\`).
+## 1. Questions de cours (TD 1)
 
-## Bytecode et JVM
+- **Programmation procédurale** : le programme est une suite de **fonctions** qui agissent sur des données séparées (vos scripts Python du S3).
+- **Programmation orientée objet (POO)** : le programme est organisé en **classes** qui regroupent **données (attributs)** et **comportements (méthodes)** ; on manipule des **objets** (chapitre 2).
+- \`javac Programme.java\` compile le source en **bytecode** (\`Programme.class\`), indépendant de la machine ; la **JVM** l'exécute (\`java Programme\`) sur n'importe quel système.
 
-\`javac Voiture.java\` compile le code source en **bytecode** (\`Voiture.class\`) : un code intermédiaire, indépendant de la machine.
-La **JVM** (*Java Virtual Machine*) exécute ce bytecode (\`java Voiture\`) sur n'importe quel système : *« write once, run anywhere »*.
+Ces points sont évalués dans le check-up en bas de page.
 
-## Structure d'un programme
+## 2. Structure d'un programme
 
 \`\`\`java-run
 /**
- * Commentaire Javadoc : documente la classe (outil javadoc).
+ * Commentaire Javadoc : documente la classe.
  */
 public class Programme {            // le fichier doit s'appeler Programme.java
     // commentaire sur une ligne
     public static void main(String[] args) {   // point d'entrée
-        int x = 3;                              // type primitif
+        int x = 3;                              // déclaration : type puis nom
         int y = 3 * x * x + 2 * x + 8;          /* commentaire multiligne */
-        System.out.println("Y = " + y);         // concaténation String + int
+        System.out.println("Y = " + y);         // String + int → concaténation
     }
 }
 \`\`\`
 
-## Identificateurs valides
+Chaque instruction finit par \`;\`, chaque bloc est entre \`{ }\`, et **toute variable doit être déclarée avec son type** avant d'être utilisée.
+
+## 3. Écrire ses propres méthodes \`static\`
+
+Une méthode \`static\` est l'équivalent d'une fonction Python. Sa **signature** donne le type de retour, le nom et les paramètres typés :
+
+\`\`\`java-run
+public class Fonction {
+
+    public static int calculY(int x) {          // renvoie un int, reçoit un int
+        return 3 * x * x + 2 * x + 8;
+    }
+
+    public static String phrase(int x) {        // une méthode peut en appeler une autre
+        return "Y = " + calculY(x);
+    }
+
+    public static void main(String[] args) {
+        System.out.println(calculY(3));          // dans la même classe : nom seul
+        System.out.println(Fonction.phrase(-1)); // depuis ailleurs : Classe.methode(...)
+    }
+}
+\`\`\`
+
+- \`void\` = ne renvoie rien ; sinon **toutes** les branches doivent se terminer par un \`return\` du bon type.
+- Les tests de l'arène appellent vos méthodes sous la forme \`Fonction.calculY(3)\` : gardez exactement les noms de l'énoncé.
+
+## 4. Types, conversions et lecture au clavier
+
+| Primitif | Classe « enveloppe » | Conversion depuis un texte |
+|---|---|---|
+| \`int\` | \`Integer\` | \`Integer.parseInt("42")\` |
+| \`double\` | \`Double\` | \`Double.parseDouble("3.5")\` |
+| \`boolean\` | \`Boolean\` | \`Boolean.parseBoolean("true")\` |
+| \`char\` | \`Character\` | \`"abc".charAt(0)\` |
+
+Dans l'autre sens, \`"" + x\` ou \`String.valueOf(x)\` donne le texte. Cast explicite : \`(int) 3.9\` vaut \`3\`.
+Division entière : \`7 / 2\` vaut \`3\`, mais \`7 / 2.0\` vaut \`3.5\`.
+
+**Scanner** lit des valeurs dans un flux : le clavier (\`System.in\`) ou… une chaîne, ce qui permet de tester sans clavier.
+
+\`\`\`java-run
+import java.util.Scanner;
+
+public class Lecture {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner("3 12");      // au TD : new Scanner(System.in)
+        int x = sc.nextInt();                  // lit 3
+        int y = sc.nextInt();                  // lit 12
+        System.out.println(x + y);             // 15
+        System.out.println(Integer.parseInt("40") + 2);
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Fonction Y = 3x² + 2x + 8 (avec Scanner)](exo:fonction-y)
+
+## 5. Opérateurs composés, incrémentation, ternaire (TD 4, 1re partie)
+
+- \`x += y\` ⇔ \`x = x + y\` (de même \`-=\`, \`*=\`, \`/=\`, \`%=\`). L'affectation est une **expression** qui a une valeur :
+  \`n = p = q = 5\` et \`n += p += q\` s'évaluent **de droite à gauche**.
+- \`n = ++i\` : on **incrémente puis** on utilise. \`n = i++\` : on **utilise puis** on incrémente.
+- \`variable = (condition) ? valeurSiVrai : valeurSiFaux;\` — et seule la branche choisie est évaluée :
+  dans \`q = n < p ? n++ : p++;\`, une seule des deux variables est incrémentée.
+
+\`\`\`java-run
+public class Incrementation {
+    public static void main(String[] args) {
+        int i = 0, n;
+        n = ++i;
+        System.out.println("A : i = " + i + " n = " + n);   // 1 1
+        i = 0;
+        n = i++;
+        System.out.println("B : i = " + i + " n = " + n);   // 1 0
+
+        int a = 10, b = 20, q;
+        q = a < b ? a++ : b++;                               // seule a++ s'exécute
+        System.out.println(a + " " + b + " " + q);           // 11 20 10
+    }
+}
+\`\`\`
+
+**Renvoyer plusieurs valeurs.** Une méthode ne renvoie qu'une valeur ; pour en rendre trois (\`n\`, \`p\`, \`q\` après les calculs), on renvoie un **tableau** :
+\`return new int[]{n, p, q};\` (les tableaux sont détaillés au chapitre 3).
+
+> **À pratiquer →** [Opérateurs composés, incrémentation et ternaire](exo:operateurs-ternaire)
+
+## 6. Identificateurs valides (TD 3)
 
 Un identificateur (nom de variable, de méthode, de classe) :
 - commence par une **lettre**, \`_\` ou \`$\` (jamais un chiffre) ;
@@ -43,62 +131,53 @@ Un identificateur (nom de variable, de méthode, de classe) :
 - n'est **pas un mot réservé** (\`class\`, \`int\`, \`public\`, \`new\`…) ni \`true\`, \`false\`, \`null\` ; \`_\` seul est interdit ;
 - est **sensible à la casse** : \`Nom\` ≠ \`nom\`. Conventions : \`maVariable\`, \`MaClasse\`, \`MA_CONSTANTE\`.
 
-## Types primitifs, objets et conversions
-
-| Primitif | Classe « enveloppe » | Exemple |
-|---|---|---|
-| \`int\` | \`Integer\` | \`int n = Integer.parseInt("42");\` |
-| \`double\` | \`Double\` | \`double d = Double.parseDouble("3.5");\` |
-| \`boolean\` | \`Boolean\` | \`String s = Boolean.toString(true);\` |
-| \`char\` | \`Character\` | \`char c = "abc".charAt(0);\` |
-
-Cast explicite : \`(int) 3.9\` vaut \`3\` (troncature). Division entière : \`7 / 2\` vaut \`3\`, mais \`7 / 2.0\` vaut \`3.5\`.
-
-## Lire au clavier avec Scanner
-
-\`\`\`java
-import java.util.Scanner;
-Scanner sc = new Scanner(System.in);   // ou new Scanner("3") pour lire dans une chaîne
-int x = sc.nextInt();
-\`\`\`
-
-## Opérateurs composés, incrémentation, ternaire (TD 4, 1re partie)
-
-- \`x += y\` ⇔ \`x = x + y\` (de même \`-=\`, \`*=\`, \`/=\`, \`%=\`). L'affectation est une **expression** : \`n = p = q = 5\` s'évalue **de droite à gauche**.
-- \`n = ++i\` : on **incrémente puis** on utilise (pré-incrémentation). \`n = i++\` : on **utilise puis** on incrémente (post-incrémentation).
-- \`variable = (condition) ? valeurSiVrai : valeurSiFaux;\`
+**Vérifier ces règles en Java** demande de parcourir une chaîne caractère par caractère et de comparer des chaînes :
 
 \`\`\`java-run
-public class Incrementation {
+public class Analyse {
     public static void main(String[] args) {
-        int i = 0, n;
-        n = ++i;
-        System.out.println("A : i = " + i + " n = " + n);
-        i = 0;
-        n = i++;
-        System.out.println("B : i = " + i + " n = " + n);
-        int note = 12;
-        String r = note >= 10 ? "admis" : "ajourné";
-        System.out.println(r);
+        String id = "2emeEssai";
+        System.out.println(id.isEmpty());                              // chaîne vide ?
+        char premier = id.charAt(0);                                   // 1er caractère
+        System.out.println(Character.isJavaIdentifierStart(premier));  // false : un chiffre
+        for (int i = 1; i < id.length(); i++) {                        // les suivants
+            System.out.print(Character.isJavaIdentifierPart(id.charAt(i)) ? "ok " : "NON ");
+        }
+        System.out.println();
+
+        String[] reserves = {"class", "int", "new"};
+        for (String mot : reserves) {                // parcours d'un tableau de String
+            if (mot.equals("int")) {                 // equals compare le CONTENU (pas ==)
+                System.out.println("int est réservé");
+            }
+        }
     }
 }
 \`\`\`
+
+> **À pratiquer →** [Identificateurs valides en Java](exo:identificateurs)
 `,
     cheatSheetTable: {
       caption: "Mémo syntaxe Java (niveau 1)",
       headers: ["Écriture", "Signification"],
       rows: [
         ["public static void main(String[] args)", "point d'entrée du programme"],
+        ["public static int f(int x) { return ...; }", "méthode (fonction) qui renvoie un int"],
+        ["Classe.methode(args)", "appel d'une méthode static depuis une autre classe"],
         ["System.out.println(x) / print(x)", "affichage avec / sans retour à la ligne"],
         ["int, double, boolean, char", "types primitifs (minuscule)"],
         ["String, Integer, Scanner", "classes (majuscule)"],
         ["Integer.parseInt(s) / Double.parseDouble(s)", "texte → nombre"],
+        ["new Scanner(\"3\").nextInt()", "lire un entier (ici dans une chaîne)"],
         ["String.valueOf(x) / \"\" + x", "nombre → texte"],
         ["(int) 3.9", "cast : 3"],
         ["x += y   x %= y", "opérateurs composés"],
         ["n = ++i   /   n = i++", "pré / post-incrémentation"],
         ["c ? a : b", "opérateur ternaire"],
-        ["/** ... */   // ...   /* ... */", "Javadoc, ligne, bloc"],
+        ["return new int[]{a, b, c};", "renvoyer plusieurs entiers"],
+        ["s.charAt(i) / s.length() / s.isEmpty()", "caractère i / longueur / vide ?"],
+        ["Character.isJavaIdentifierStart(c)", "c peut-il commencer un identificateur ?"],
+        ["a.equals(b)", "comparer le contenu de deux String"],
       ],
     },
     memoryNote: md`

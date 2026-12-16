@@ -9,7 +9,10 @@ const mod: Module = {
   tagline: "TD 7 Ex. 2 & TD 8 : Vehicule/Voiture (extends), Auteur/Livre (association), Salle/Élève (agrégation), Maison/Pièce (composition), Garage.",
   lesson: {
     summaryMarkdown: md`
-## Héritage : « est un » (TD 7)
+Ce chapitre couvre le TD 7 (exercice 2) et le TD 8 : l'**héritage** (« est un ») puis les trois façons pour un objet d'en **contenir** ou d'en **connaître** d'autres
+(association, agrégation, composition), avec les méthodes qui gèrent ces collections d'objets.
+
+## 1. Héritage : « est un » (TD 7)
 
 \`class Voiture extends Vehicule\` : une voiture **est un** véhicule. Elle **hérite** des attributs et méthodes de \`Vehicule\` et en ajoute.
 
@@ -28,10 +31,14 @@ class Vehicule {
     public String decrire() {
         return marque + " (" + carburant + ", " + annee + ")";
     }
+
+    public String getMarque() {
+        return marque;
+    }
 }
 
 public class Voiture extends Vehicule {
-    private int places;
+    private int places;           // seul attribut AJOUTÉ : les autres sont hérités
 
     public Voiture(String marque, String carburant, int annee, int places) {
         super(marque, carburant, annee);   // 1re instruction : constructeur parent
@@ -44,18 +51,24 @@ public class Voiture extends Vehicule {
     }
 
     public static void main(String[] args) {
-        Vehicule v = new Voiture("Peugeot 208", "hybride", 2019, 7);   // polymorphisme
-        System.out.println(v.decrire());           // appelle la version de Voiture
-        System.out.println(v instanceof Vehicule);
+        Voiture v = new Voiture("Peugeot 208", "hybride", 2019, 7);
+        System.out.println(v.getMarque());         // méthode héritée, non réécrite
+        Vehicule w = v;                            // polymorphisme : une Voiture EST un Vehicule
+        System.out.println(w.decrire());           // c'est la version de Voiture qui s'exécute
+        System.out.println(w instanceof Voiture);
     }
 }
 \`\`\`
 
-- \`super(...)\` appelle le constructeur de la classe mère ; \`super.methode()\` sa version d'une méthode.
-- \`@Override\` : le compilateur vérifie qu'on redéfinit bien une méthode existante.
-- **Polymorphisme** : une variable de type \`Vehicule\` peut désigner une \`Voiture\` ; c'est la méthode de l'**objet réel** qui s'exécute.
+- \`super(...)\` appelle le constructeur de la classe mère : obligatoire (et en **première** ligne) si elle n'a pas de constructeur sans argument.
+- \`super.decrire()\` réutilise la version parente au lieu de la recopier.
+- \`@Override\` : le compilateur vérifie qu'on redéfinit bien une méthode existante (même nom, mêmes paramètres).
+- \`private\` n'est **pas** visible dans la sous-classe : d'où \`protected\` (ou un getter).
+- **Polymorphisme** : une variable de type \`Vehicule\` peut désigner une \`Voiture\` ; c'est la méthode de l'**objet réel** qui s'exécute. \`instanceof\` teste ce type réel.
 
-## Associations : « a un » (TD 8)
+> **À pratiquer →** [Vehicule et Voiture](exo:vehicule-voiture)
+
+## 2. Les trois relations « a un » (TD 8)
 
 | Relation | Sens | Durée de vie | Exemple du TD 8 | En Java |
 |---|---|---|---|---|
@@ -64,6 +77,110 @@ public class Voiture extends Vehicule {
 | **Composition** | « est composé de » | la partie **meurt avec** le tout | une Maison et ses Pièces ; une Voiture et son Moteur | le tout **crée lui-même** ses parties (\`new\` dans le tout) |
 
 En UML : association = trait, agrégation = losange **vide** ◇, composition = losange **plein** ◆ côté « tout ».
+
+## 3. Association simple : garder une référence
+
+Le livre stocke **une référence** vers l'objet auteur (pas une copie de son nom). Plusieurs livres peuvent donc partager **le même** auteur,
+et \`==\` permet de savoir si deux références désignent **le même objet**.
+
+\`\`\`java-run
+class Auteur {
+    private String nom;
+    public Auteur(String nom) { this.nom = nom; }
+    public String getNom() { return nom; }
+}
+
+public class Livre {
+    private String titre;
+    private Auteur auteur;                       // association
+    public Livre(String titre, Auteur auteur) { this.titre = titre; this.auteur = auteur; }
+    public Auteur getAuteur() { return auteur; }
+
+    public static void main(String[] args) {
+        Auteur hugo = new Auteur("Victor Hugo");
+        Livre[] livres = {new Livre("Les Misérables", hugo), new Livre("Germinal", new Auteur("Zola"))};
+        int n = 0;
+        for (Livre l : livres) {
+            if (l.getAuteur() == hugo) n++;      // même OBJET auteur
+        }
+        System.out.println(n + " livre(s) de " + hugo.getNom());
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Auteur et Livre](exo:auteur-livre)
+
+## 4. Agrégation : gérer une liste d'objets reçus
+
+Le tout possède une \`ArrayList\` et des méthodes \`ajouter\` / \`retirer\` qui reçoivent des objets **créés à l'extérieur** :
+retirer un élève de la salle ne le détruit pas.
+
+- **Refuser un doublon** : soit par un critère métier (parcourir la liste et comparer l'INE avec \`equals\`), soit par identité (\`liste.contains(v)\`, qui compare les références tant que \`equals\` n'est pas redéfini).
+- **Retirer par critère** : parcourir avec un indice et \`liste.remove(i)\`, puis \`return true\` immédiatement (ne pas continuer à parcourir une liste qu'on vient de modifier).
+- **Afficher la liste** : un \`StringBuilder\`, avec un séparateur **entre** les éléments seulement (\`if (i > 0) sb.append(", ");\`), et un cas « liste vide ».
+
+\`\`\`java-run
+import java.util.ArrayList;
+
+public class Salle {
+    private ArrayList<String> ines = new ArrayList<>();
+
+    public boolean ajouter(String ine) {
+        for (String x : ines) {
+            if (x.equals(ine)) return false;       // déjà présent
+        }
+        ines.add(ine);
+        return true;
+    }
+
+    public boolean retirer(String ine) {
+        for (int i = 0; i < ines.size(); i++) {
+            if (ines.get(i).equals(ine)) {
+                ines.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public String liste() {
+        if (ines.isEmpty()) return "(vide)";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ines.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(ines.get(i));
+        }
+        return sb.toString();
+    }
+
+    public static void main(String[] args) {
+        Salle s = new Salle();
+        System.out.println(s.ajouter("123A") + " " + s.ajouter("456B") + " " + s.ajouter("123A"));
+        System.out.println(s.liste());
+        s.retirer("123A");
+        System.out.println(s.liste());
+    }
+}
+\`\`\`
+
+> **À pratiquer →** [Salle et Élèves](exo:salle-eleves)
+
+## 5. Composition : le tout crée et protège ses parties
+
+- Le tout fait lui-même le \`new\` : \`ajouterPiece(String nom, double surface)\` reçoit les **données** et crée la pièce ; aucune méthode ne reçoit un objet \`Piece\` venu de l'extérieur.
+- On peut empêcher les autres classes de créer des parties en ne mettant **pas** \`public\` devant le constructeur de \`Piece\`.
+- Ne jamais renvoyer la liste interne (\`return pieces;\`) : l'appelant pourrait la modifier. On renvoie une **copie** (par exemple une nouvelle \`ArrayList\` des noms).
+- Calculs sur les parties : une boucle qui cumule (\`total += p.getSurface();\`).
+
+> **À pratiquer →** [Maison et Pièces](exo:maison-pieces)
+
+## 6. Tout combiner : le garage (TD 8, exercice 4)
+
+\`Voiture\` **compose** son \`Moteur\` (\`this.moteur = new Moteur(type);\` dans son constructeur : deux voitures n'ont jamais le même moteur),
+est **associée** à un \`Conducteur\` (reçu en paramètre, éventuellement partagé), et le \`Garage\` **agrège** des voitures.
+Chaque relation se reconnaît donc à **où** est fait le \`new\`.
+
+> **À pratiquer →** [Garage, Voitures, Moteurs et Conducteur](exo:garage)
 `,
     cheatSheetTable: {
       caption: "Héritage et associations",

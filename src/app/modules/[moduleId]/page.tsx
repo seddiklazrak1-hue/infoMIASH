@@ -53,7 +53,7 @@ export default async function LessonPage({ params }: PageProps<"/modules/[module
         </header>
 
         <section id="cours" className="scroll-mt-28">
-          <Markdown>{lesson.summaryMarkdown}</Markdown>
+          <Markdown moduleId={mod.id}>{lesson.summaryMarkdown}</Markdown>
         </section>
 
         <section id="aide-memoire" className="scroll-mt-28">
@@ -88,7 +88,7 @@ export default async function LessonPage({ params }: PageProps<"/modules/[module
         <section id="memoire" className="scroll-mt-28">
           <SectionTitle icon={<TriangleAlert size={16} />}>Schéma mémoire &amp; pièges classiques</SectionTitle>
           <div className="rounded-lg border border-warn/30 bg-warn/5 p-4">
-            <Markdown>{lesson.memoryNote}</Markdown>
+            <Markdown moduleId={mod.id}>{lesson.memoryNote}</Markdown>
           </div>
         </section>
 

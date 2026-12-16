@@ -126,7 +126,7 @@ final class __Fmt {
 `;
 
 /** Programme de test : un fichier __Runner.java + __Fmt, sortie balisée. */
-export function buildRunner(tests: TestCase[]): JavaSource {
+export function buildRunner(tests: TestCase[], mark = MARK): JavaSource {
   const methods = tests
     .map((t, i) => `  static Object __t${i}() throws Throwable {\n    ${testBody(t.input)}\n  }`)
     .join("\n");
@@ -142,7 +142,7 @@ export function buildRunner(tests: TestCase[]): JavaSource {
       long t1 = System.nanoTime();
       System.out.flush();
       System.setOut(real);
-      real.println(${javaString(MARK)} + ${i} + "\\t" + __Fmt.esc(got) + "\\t" + __Fmt.esc(err) + "\\t" + __Fmt.esc(exc) + "\\t" + __Fmt.esc(buf.toString(java.nio.charset.StandardCharsets.UTF_8)) + "\\t" + ((t1 - t0) / 1000) );
+      real.println(${javaString(mark)} + ${i} + "\\t" + __Fmt.esc(got) + "\\t" + __Fmt.esc(err) + "\\t" + __Fmt.esc(exc) + "\\t" + __Fmt.esc(buf.toString(java.nio.charset.StandardCharsets.UTF_8)) + "\\t" + ((t1 - t0) / 1000) );
     }`,
     )
     .join("\n");
@@ -166,11 +166,11 @@ function unesc(s: string): string | null {
 }
 
 /** Analyse la sortie du programme de test. */
-export function parseRunnerOutput(stdout: string, tests: TestCase[]): TestResult[] {
+export function parseRunnerOutput(stdout: string, tests: TestCase[], mark = MARK): TestResult[] {
   const seen = new Map<number, string[]>();
   for (const line of stdout.split("\n")) {
-    if (!line.startsWith(MARK)) continue;
-    const parts = line.slice(MARK.length).split("\t");
+    if (!line.startsWith(mark)) continue;
+    const parts = line.slice(mark.length).split("\t");
     seen.set(Number(parts[0]), parts);
   }
   return tests.map((t, i) => {

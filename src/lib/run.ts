@@ -1,19 +1,12 @@
 "use client";
 
-import type { Language, RunOutput, TestCase, TestRunOutput } from "./types";
-import { runPython, testPython } from "./runners/python";
+import { api } from "./account";
+import type { Language, RunOutput, TestCase, TestRunOutput, TraceOutput } from "./types";
+import { runPython, testPython, tracePython } from "./runners/python";
 
 // Point d'entrée unique pour exécuter du code, quel que soit le langage.
 
-async function postJava<T>(body: object): Promise<T> {
-  const res = await fetch("/api/java", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`Serveur Java : ${res.status} ${await res.text()}`);
-  return res.json();
-}
+const postJava = <T,>(body: object) => api<T>("/api/java", body);
 
 export async function runCode(lang: Language, code: string, files?: Record<string, string>): Promise<RunOutput> {
   if (lang === "python") return runPython(code, files);
@@ -35,5 +28,15 @@ export async function runTests(
     return await postJava<TestRunOutput>({ mode: "test", code, tests });
   } catch (e) {
     return { fatal: (e as Error).message, results: [], totalMs: 0, infra: true };
+  }
+}
+
+/** Enregistre l'exécution pas à pas : le programme entier, ou un seul test. */
+export async function traceCode(lang: Language, code: string, test?: TestCase, files?: Record<string, string>): Promise<TraceOutput> {
+  if (lang === "python") return tracePython(code, test, files);
+  try {
+    return await postJava<TraceOutput>({ mode: "trace", code, test });
+  } catch (e) {
+    return { steps: [], error: (e as Error).message, stopped: false };
   }
 }

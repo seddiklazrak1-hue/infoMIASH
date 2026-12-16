@@ -35,78 +35,224 @@ const mod: Module = {
   tagline: "TD4 (chaînes, fichiers, Titanic), TD6 (pipeline de notes, export CSV) et feuille bonus graphes (TD2bis).",
   lesson: {
     summaryMarkdown: md`
-## Chaînes de caractères (TD4)
+Ce chapitre couvre le TD4 (chaînes, fichiers, CSV), le pipeline du TD6 et la feuille bonus sur les graphes (TD2bis).
+Chaque section renvoie aux exercices qui l'utilisent.
 
-Une \`str\` est **immuable** : \`s[3] = 'a'\` lève \`TypeError\`. On construit de nouvelles chaînes.
+## 1. Chaînes de caractères : lire, découper, recoller (TD4)
+
+Une \`str\` est **immuable** : \`s[3] = 'a'\` lève \`TypeError\`. Toute « modification » construit une **nouvelle** chaîne.
+
+**Indices et tranches.** \`s[i]\` est un caractère ; \`s[-1]\` le dernier. \`s[debut:fin:pas]\` : \`debut\` inclus, \`fin\` **exclue** ;
+avec un pas négatif on lit à l'envers : \`s[-4:-6:-1]\` = \`s[-4] + s[-5]\`.
 
 \`\`\`python-run
 s = "Bonjour"
-s += " tout le monde"            # nouvelle chaîne, réaffectée à s
-print(s[0] + s[-4:-6:-1] + "b" + s[-1])
-for x in s.split()[2]:
+s += " tout le monde"                 # nouvelle chaîne, réaffectée à s
+print(s[0], s[-1], s[0:3], s[-4:-6:-1])
+print(s[0] + s[-4:-6:-1] + "b" + s[-1])   # la question « Bombe » du TD4
+
+print(s.split())                      # découpe sur les espaces → liste de mots
+for x in s.split()[2]:                # 3e mot, parcouru lettre par lettre
     print(x)
+
 p = "{} patates coutent {} euros."
-print(p.format(10, 2))
-print(s.upper(), s.isnumeric())
-print(" ".join(m.capitalize() for m in "l'objectif est de trouver".split()))
+print(p.format(10, 2))                # les {} sont remplacés dans l'ordre
+print(s.upper(), s.isnumeric())       # nouvelle chaîne en majuscules ; que des chiffres ?
 \`\`\`
 
-Slicing \`s[debut:fin:pas]\` : \`debut\` inclus, \`fin\` exclue ; avec un pas négatif on lit à l'envers (\`s[-4:-6:-1]\` = \`s[-4] + s[-5]\`).
+| Méthode | Résultat |
+|---|---|
+| \`s.split()\` / \`s.split(",")\` | liste des morceaux (espaces / virgules) |
+| \`" ".join(liste)\` | recolle une **liste de chaînes** avec le séparateur |
+| \`m.capitalize()\` | 1re lettre en majuscule, le reste en minuscules |
+| \`s.strip()\` | retire espaces et \`\n\` aux deux bouts |
+| \`len(s)\` | nombre de caractères |
 
-## Fichiers texte
+**Découper / transformer / recoller** est le schéma de base : \`" ".join(m.capitalize() for m in s.split())\`.
+Et pour compter des **mots**, on applique le comptage du chapitre 2 à \`s.split()\`.
 
-\`\`\`python
-with open("data.txt", encoding="utf-8") as f:     # lecture ; fermeture automatique
-    mots = f.read().split()                       # "mot" = morceau entouré d'espaces
-with open("data5.txt", "w", encoding="utf-8") as f:   # "w" écrase, "a" ajoute
-    f.write(" ".join(mots))
+> **À pratiquer →** [Majuscules et occurrences des mots](exo:chaines-majuscules-occurrences)
+
+## 2. Un algorithme glouton sur les mots : couper en lignes
+
+Le TD4 demande de découper un texte en lignes d'au plus 24 caractères **sans couper de mot**. Stratégie *gloutonne* :
+on remplit la ligne courante mot après mot ; si le mot suivant ne tient plus, on **range** la ligne et on en commence une nouvelle.
+
+\`\`\`python-run
+largeur = 12
+courante = ""
+lignes = []
+for mot in "le chat dort sur le canapé rouge".split():
+    if courante and len(courante) + len(mot) + 1 > largeur:   # +1 pour l'espace
+        lignes.append(courante)
+        courante = ""
+    courante += mot + " "
+if courante:                       # ne pas oublier la dernière ligne
+    lignes.append(courante)
+print(lignes)
 \`\`\`
 
-\`No such file or directory\` : le fichier n'est pas dans le **répertoire courant** du programme.
+Deux points délicats : le test \`courante and ...\` (une ligne vide accepte toujours le mot, même trop long) et la **dernière ligne** après la boucle.
 
-## CSV « à la main »
+> **À pratiquer →** [Découper un texte en lignes de 24 caractères](exo:decoupe-lignes)
 
-La 1re ligne contient les **en-têtes** ; chaque ligne suivante devient un dictionnaire \`{colonne: valeur}\` (valeurs = chaînes, à convertir avec \`int()\` / \`float()\`).
+## 3. Fichiers texte
 
-\`\`\`python
-lignes = open("data1.csv", encoding="utf-8").read().strip().split("\n")
+\`\`\`python-run
+with open("demo.txt", "w", encoding="utf-8") as f:   # "w" crée ou ÉCRASE
+    f.write("un texte avec trois mots\n")            # write n'ajoute pas de \n tout seul
+    f.write("et une seconde ligne")
+
+with open("demo.txt", encoding="utf-8") as f:        # lecture (mode "r" par défaut)
+    contenu = f.read()                               # tout le fichier en une chaîne
+print(contenu.split())                               # "mot" = morceau entouré d'espaces
+\`\`\`
+
+- \`with\` **ferme le fichier** automatiquement à la sortie du bloc, même en cas d'erreur.
+- \`"w"\` écrase, \`"a"\` ajoute à la fin. \`No such file or directory\` : le fichier n'est pas dans le **répertoire courant**.
+- On découpe le travail en petites fonctions : **charger** (fichier → liste), **sélectionner** (liste → liste, testable sans fichier), **sauver** (liste → fichier).
+
+> **À pratiquer →** [Fichiers : extraire les mots de 5 caractères](exo:fichiers-mots-5)
+
+## 4. CSV « à la main »
+
+La 1re ligne contient les **en-têtes** ; chaque ligne suivante devient un dictionnaire \`{colonne: valeur}\` grâce à \`zip\`, qui associe les éléments de deux listes deux à deux.
+
+\`\`\`python-run
+texte = "name,sex,age,survived\nAnna,female,29,1\nBen,male,40,0\n"
+lignes = texte.strip().split("\n")
 entetes = lignes[0].split(",")
+print(list(zip(entetes, lignes[1].split(","))))
 donnees = [dict(zip(entetes, l.split(","))) for l in lignes[1:]]
+print(donnees[0])
+print(int(donnees[0]["age"]) + 1)          # les valeurs sont des CHAÎNES : convertir
 \`\`\`
 
-## Pipeline : afficher ≠ retourner (TD6)
+**Grouper selon un critère.** Pour un taux de survie par classe, on tient **deux compteurs** par groupe (total et survivants), puis on divise.
+Quand plusieurs fonctions ne diffèrent que par le critère de groupement, on passe ce critère **en paramètre**, sous forme de fonction :
+\`lambda p: int(p["pclass"])\` ou \`lambda p: (classe_age(float(p["age"])), p["sex"])\` (un tuple peut servir de clé).
 
-Une fonction d'analyse **compose** des briques déjà testées : \`ajoute_bonus_new\` → \`moyenne\` → \`attribue_mentions\`.
-\`print\` sert à l'**affichage** ; \`return\` transmet un **résultat** réutilisable. Un paramètre optionnel (\`export_csv=False\`) active une sauvegarde.
+\`\`\`python-run
+donnees = [{"pclass": "1", "survived": "1"}, {"pclass": "3", "survived": "0"}, {"pclass": "1", "survived": "0"}]
+def taux(donnees, critere):
+    total, vivants = {}, {}
+    for p in donnees:
+        k = critere(p)                          # la clé de groupe
+        total[k] = total.get(k, 0) + 1
+        vivants[k] = vivants.get(k, 0) + int(p["survived"])
+    return {k: vivants[k] / total[k] for k in total}   # dictionnaire en compréhension
+print(taux(donnees, lambda p: int(p["pclass"])))
+\`\`\`
 
-## Graphes (feuille bonus)
+> **À pratiquer →** [Titanic : statistiques sur un CSV](exo:titanic-csv)
 
-Un graphe = **sommets** + **arêtes**. Deux représentations :
+## 5. Pipeline : afficher ≠ retourner (TD6)
 
-- **Liste d'adjacence** (\`dict\` de \`set\`) : \`{1: {2, 3}, 2: {1, 3, 4}, 3: {1, 2}, 4: {2}}\` — mémoire $O(S + A)$ ;
-- **Matrice d'adjacence** : \`M[i][j] = 1\` s'il existe une arête — mémoire $O(S^2)$, test d'arête en $O(1)$.
+Une fonction d'analyse **compose** des briques déjà testées : \`ajoute_bonus_new\` → \`moyenne\` → \`attribue_mentions\` → (\`sauvegarde_csv\`).
 
-**Parcours en largeur** (BFS) : une **file** (on traite les sommets dans l'ordre de découverte).
-**Parcours en profondeur** (DFS) : une **pile** ou la **récursivité** (on s'enfonce le plus loin possible).
-Pour un résultat déterministe, on visite les voisins par ordre croissant : \`sorted(graphe[s])\`.
+- \`print\` sert à l'**affichage** pour l'humain ; \`return\` transmet un **résultat** réutilisable. Une fonction sans \`return\` renvoie \`None\`.
+- Une cascade \`if / elif / else\` teste les seuils **du plus haut au plus bas** : le premier vrai gagne.
+- Un paramètre optionnel (\`export_csv=False\`) active une étape supplémentaire.
+- \`"#" * 5\` répète une chaîne : pratique pour un histogramme texte.
 
-**Cycle dans un graphe non orienté** : pendant un DFS, si on rencontre un voisin **déjà visité** qui n'est pas le **parent** dont on vient, il y a un cycle.
+\`\`\`python-run
+def mention(note):
+    if note >= 16:
+        return "Très bien"
+    elif note >= 14:          # ici on sait déjà que note < 16
+        return "Bien"
+    elif note >= 10:
+        return "Passable"
+    return "Fail"
+
+notes = {"Alice": 15, "Bob": 8}
+mentions = {nom: mention(n) for nom, n in notes.items()}
+print(mentions)
+for nom, n in notes.items():
+    print(f"{nom} : {'#' * n}")
+\`\`\`
+
+> **À pratiquer →** [Pipeline : mentions, analyse et export CSV](exo:pipeline-bulletin)
+
+## 6. Graphes : représentation et parcours (TD2bis)
+
+Un graphe = **sommets** + **arêtes**. On le stocke en **liste d'adjacence** : un \`dict\` qui associe à chaque sommet l'**ensemble** de ses voisins.
+Graphe **non orienté** : chaque arête \`(a, b)\` est enregistrée **dans les deux sens**.
+
+\`\`\`python-run
+g = {}
+for a, b in [(1, 2), (1, 3), (2, 4)]:
+    g.setdefault(a, set()).add(b)     # crée l'ensemble vide la 1re fois
+    g.setdefault(b, set()).add(a)
+print(g)                              # {1: {2, 3}, 2: {1, 4}, 3: {1}, 4: {2}}
+\`\`\`
+
+**Parcours en largeur** (BFS) : une **file** — on traite les sommets dans l'ordre de découverte, niveau par niveau.
+**Parcours en profondeur** (DFS) : une **pile**, ou une fonction **récursive** (on s'enfonce le plus loin possible avant de revenir).
+Dans les deux cas on garde un ensemble \`vus\` pour ne jamais traiter un sommet deux fois, et on visite les voisins dans l'ordre \`sorted(graphe[s])\` pour un résultat déterministe.
+
+\`\`\`python-run
+g = {1: {2, 3}, 2: {1, 4}, 3: {1}, 4: {2}}
+vus, file, ordre = {1}, [1], []
+while file:
+    s = file.pop(0)                  # on retire le PREMIER : file FIFO
+    ordre.append(s)
+    for v in sorted(g[s]):
+        if v not in vus:
+            vus.add(v)               # marqué dès l'ajout dans la file
+            file.append(v)
+print("largeur :", ordre)
+
+ordre = []
+def visiter(s):                      # fonction définie DANS une autre : elle voit ordre et g
+    ordre.append(s)
+    for v in sorted(g[s]):
+        if v not in ordre:
+            visiter(v)
+visiter(1)
+print("profondeur :", ordre)
+\`\`\`
+
+**À manipuler** : même graphe, même départ, deux ordres de visite. Regardez ce qui attend dans la file et dans la pile.
+
+\`\`\`viz
+graphe
+\`\`\`
+
+> **À pratiquer →** [Graphes : création et parcours](exo:graphes-parcours)
+
+## 7. Détecter un cycle (graphe non orienté)
+
+Pendant un parcours en profondeur, si l'on rencontre un voisin **déjà visité** qui n'est **pas le parent** dont on vient, on a trouvé un cycle.
+On empile donc des couples \`(sommet, parent)\`. Et comme le graphe peut avoir **plusieurs composantes**, on relance un parcours depuis chaque sommet non encore vu.
+
+\`\`\`
+1 — 2 — 3        depuis 1 : pile [(1, None)] → 2 (parent 1) → 3 (parent 2)
+     \  |        en 3 : voisin 2 = parent → ignoré ; voisin 4 non vu → empilé
+       4         en 4 : voisin 2 déjà vu et ≠ parent 3 → CYCLE 2-3-4
+\`\`\`
+
+> **À pratiquer →** [Détection de cycles dans un graphe non orienté](exo:detecter-cycle)
 `,
     cheatSheetTable: {
-      caption: "Chaînes, fichiers, graphes",
+      caption: "Chaînes, fichiers, CSV, graphes",
       headers: ["Écriture", "Rôle"],
       rows: [
+        ["s[i] / s[-1] / s[d:f:p]", "caractère / dernier / tranche (f exclue)"],
         ["s.split() / s.split(',')", "découper (espaces / virgules)"],
-        ["' '.join(liste)", "recoller avec un séparateur"],
-        ["m.capitalize()", "1re lettre en majuscule, le reste en minuscules"],
+        ["' '.join(liste)", "recoller une liste de chaînes"],
+        ["m.capitalize() / s.upper()", "1re lettre en majuscule / tout en majuscules"],
         ["s.strip()", "retirer espaces et '\\n' aux extrémités"],
-        ["open(nom, encoding='utf-8').read()", "tout le contenu du fichier"],
-        ["for ligne in f:", "lecture ligne par ligne"],
-        ["open(nom, 'w') / f.write(texte)", "écrire (écrase le fichier)"],
+        ["'{} et {}'.format(a, b)", "remplir un gabarit"],
+        ["with open(nom, encoding='utf-8') as f: f.read()", "lire tout le fichier"],
+        ["with open(nom, 'w', encoding='utf-8') as f: f.write(t)", "écrire (écrase ; pas de '\\n' automatique)"],
         ["dict(zip(entetes, valeurs))", "une ligne CSV → dictionnaire"],
-        ["graphe.setdefault(a, set()).add(b)", "ajouter une arête (liste d'adjacence)"],
-        ["file = [depart]; file.pop(0)", "file FIFO (parcours en largeur)"],
-        ["pile.append(x); pile.pop()", "pile LIFO (parcours en profondeur)"],
+        ["int(x) / float(x)", "convertir une valeur lue (toujours une chaîne)"],
+        ["lambda p: p['sex']", "critère de groupement passé en paramètre"],
+        ["{k: f(v) for k, v in d.items()}", "dictionnaire en compréhension"],
+        ["'#' * n", "répéter une chaîne (histogramme)"],
+        ["g.setdefault(a, set()).add(b)", "ajouter une arête (liste d'adjacence)"],
+        ["file.pop(0) / pile.pop()", "retirer le premier (BFS) / le dernier (DFS)"],
       ],
     },
     memoryNote: md`
@@ -123,10 +269,13 @@ Pour un résultat déterministe, on visite les voisins par ordre croissant : \`s
 **État de la file en largeur :** \`[1]\` → \`[2, 3]\` → \`[3, 4]\` → \`[4]\` → \`[]\`.
 
 **Pièges :**
-- Marquer un sommet comme **visité au moment où on le met dans la file**, sinon il peut être ajouté deux fois.
-- Graphe **non orienté** : chaque arête apparaît dans les deux ensembles (\`1 → 2\` et \`2 → 1\`) ; pour détecter un cycle, ignorer le retour vers le parent.
-- \`f.write\` n'ajoute pas de \`"\n"\`.
+- \`s[3] = 'a'\` → \`TypeError\` : une chaîne ne se modifie pas.
+- \`" ".join([1, 2])\` → \`TypeError\` : \`join\` n'accepte que des chaînes.
+- \`f.write\` n'ajoute pas de \`"\n"\` ; le mode \`"w"\` efface le fichier existant.
 - Les valeurs lues dans un CSV sont des **chaînes** : \`"16" < "8"\` est vrai (ordre lexicographique) !
+- Découpe en lignes : oublier d'ajouter la **dernière** ligne après la boucle.
+- Parcours : marquer un sommet comme **vu au moment où on le met dans la file**, sinon il peut être ajouté deux fois.
+- Cycle : en non orienté, le retour vers le **parent** n'est pas un cycle.
 `,
     interactiveExampleCode: md`
 def creer_graphe(aretes):

@@ -9,88 +9,259 @@ const mod: Module = {
   tagline: "TD2, TD3 Ex. 2, TD5 Ex. 2, TD6 : occurrences, dictionnaires imbriqués, tri via des couples (valeur, clé).",
   lesson: {
     summaryMarkdown: md`
-## Le schéma canonique
+Ce chapitre couvre tout ce dont vous avez besoin pour les six exercices de l'arène : **créer et lire un dictionnaire**, le **parcourir**,
+**compter** avec \`get\`, **chercher un maximum** (et la clé qui va avec), manipuler des **dictionnaires imbriqués**, des **ensembles**,
+puis **trier** à partir d'un dictionnaire. Chaque section se termine par les exercices qui la mettent en pratique.
+
+## 1. Le dictionnaire : des paires clé → valeur
+
+Un \`dict\` associe à chaque **clé** une **valeur**. On y accède par la clé, jamais par une position.
+
+\`\`\`python-run
+notes = {"Alice": 15, "Bob": 12}     # création avec deux paires
+vide = {}                            # dictionnaire vide
+
+print(notes["Alice"])                # lecture : 15
+notes["Charlie"] = 9                 # la clé n'existe pas → AJOUT
+notes["Bob"] = 13                    # la clé existe → MODIFICATION
+print(notes, len(notes))             # 3 paires
+
+print("Bob" in notes)                # test sur les CLÉS : True
+print(15 in notes)                   # 15 est une valeur, pas une clé : False
+# notes["Dan"]                       # KeyError : la clé n'existe pas
+\`\`\`
+
+| Écriture | Si la clé existe | Si la clé est absente |
+|---|---|---|
+| \`d[k]\` | renvoie la valeur | **\`KeyError\`** |
+| \`d[k] = v\` | remplace la valeur | ajoute la paire |
+| \`k in d\` | \`True\` | \`False\` |
+| \`d.get(k, defaut)\` | renvoie la valeur | renvoie \`defaut\` (sans erreur) |
+
+Une clé apparaît **une seule fois**. Elle doit être **immuable** (\`int\`, \`str\`, \`tuple\`…) ; une valeur peut être n'importe quoi, y compris un autre dictionnaire.
+
+## 2. Parcourir un dictionnaire
+
+Trois façons, selon ce dont on a besoin dans la boucle :
+
+\`\`\`python-run
+notes = {"Alice": 15, "Bob": 12, "Charlie": 9}
+
+for nom in notes:                    # les clés (équivaut à notes.keys())
+    print(nom, end=" ")
+print()
+
+for note in notes.values():          # les valeurs seulement
+    print(note, end=" ")
+print()
+
+for nom, note in notes.items():      # les couples (clé, valeur), déballés
+    print(f"{nom} a {note}")
+\`\`\`
+
+Les paires sont parcourues dans **l'ordre d'insertion**. \`.items()\` est le plus utilisé : on a la clé **et** la valeur sans refaire \`notes[nom]\`.
+
+## 3. Compter avec \`get\` : le schéma canonique
 
 Presque tous les exercices de TD suivent le même plan :
 
 > **créer \`res\` vide → parcourir l'entrée → mettre à jour \`res\` → retourner \`res\`**
 
+Pour compter, la mise à jour est \`res[x] = res.get(x, 0) + 1\` : si \`x\` n'a jamais été vu, \`get\` renvoie \`0\`, sinon le compteur actuel.
+
 \`\`\`python-run
 def compter_occurrences(l):
     res = {}                         # 1) résultat vide
     for x in l:                      # 2) parcours
-        res[x] = res.get(x, 0) + 1   # 3) mise à jour (valeur par défaut 0)
+        res[x] = res.get(x, 0) + 1   # 3) mise à jour (0 si x est nouveau)
     return res                       # 4) renvoi
 
 print(compter_occurrences([4, 1, 4, 2, 4, 3, 2]))   # {4: 3, 1: 1, 2: 2, 3: 1}
+print(compter_occurrences("Hello"))                 # une chaîne se parcourt aussi
 \`\`\`
 
-## Tables de hachage : pourquoi c'est rapide
+**Pourquoi pas \`l.count(x)\` ?** \`count\` reparcourt toute la liste : appelé pour chaque élément, cela fait $n \times n$ opérations ($O(n^2)$).
+Le schéma ci-dessus fait **un seul parcours** et chaque accès au dictionnaire coûte $O(1)$ en moyenne : $O(n)$ au total.
 
-\`set\` et \`dict\` sont des **tables de hachage** : la position d'un élément est calculée à partir de \`hash(cle)\`.
-Test d'appartenance \`x in s\`, lecture \`d[k]\`, ajout : **$O(1)$ en moyenne** (contre $O(n)$ pour \`x in liste\`).
-Conséquence : les clés (et les éléments d'un set) doivent être **hachables** donc immuables (int, str, tuple…).
-
-## Ensembles
+**Le même schéma s'applique aux valeurs d'un dictionnaire.** Pour savoir « combien d'étudiants ont 2 absences », on compte les **valeurs** du dictionnaire des absences :
 
 \`\`\`python-run
-e1 = {1, 2, 3, 8}
-e2 = {3, 4, 5, 6}
-print(e1 | e2)    # union
-print(e1 & e2)    # intersection
-print(e1 - e2)    # différence
-print({x for x in e1 | e2 if x % 2 == 0})   # compréhension d'ensemble
-print(type({}), type(set()))                # {} est un dict !
+absences = {"Bob": 3, "Alice": 2, "Chloé": 2}
+repartition = {}
+for nb in absences.values():
+    repartition[nb] = repartition.get(nb, 0) + 1
+print(repartition)        # {3: 1, 2: 2} : un étudiant à 3 absences, deux à 2
 \`\`\`
 
-## Dictionnaires imbriqués
+> **À pratiquer →** [Dictionnaire des occurrences](exo:compter-occurrences) · [Statistiques et tri des absences](exo:statistiques-absences) (questions 1 et 2)
 
-\`\`\`python
+## 4. Chercher le maximum… et la clé qui va avec
+
+\`max(d.values())\` donne la plus grande **valeur**, mais pas la clé, et lève \`ValueError\` sur un dictionnaire vide.
+Pour garder **la clé**, on écrit la boucle soi-même en mémorisant deux choses : la meilleure valeur vue **et** sa clé.
+
+\`\`\`python-run
+def meilleur(d):
+    meilleure_cle = None
+    meilleure_val = float("-inf")    # plus petit que n'importe quel nombre
+    for cle, val in d.items():
+        if val > meilleure_val:      # > strict : en cas d'égalité on garde le PREMIER
+            meilleure_val = val
+            meilleure_cle = cle
+    return meilleure_cle
+
+print(meilleur({"a": 3, "b": 7, "c": 7}))   # 'b'
+print(meilleur({}))                          # None (aucun tour de boucle)
+\`\`\`
+
+- **Initialisation** : \`float("-inf")\` (ou \`None\` + test \`m is None or v > m\`). Initialiser à \`0\` est un piège : si toutes les valeurs valent 0 ou sont négatives, on ne trouve rien.
+- **Tous les ex aequo** : on garde une **liste**. Une valeur **strictement meilleure** la **remplace** (\`meilleurs = [cle]\`), une **égalité** l'**allonge** (\`meilleurs.append(cle)\`).
+- **Toutes les clés ayant une valeur donnée** : on parcourt \`items()\` et on garde les clés dont la valeur est égale à la cible (dans un ensemble, voir section 6).
+
+> **À pratiquer →** [Meilleur rapport qualité/prix](exo:meilleur-produit) · [Caractères les plus fréquents](exo:plus-frequent) (\`maxival\`, \`cles\`)
+
+## 5. Dictionnaires imbriqués
+
+Une valeur peut elle-même être un dictionnaire. On accède alors **en deux temps** : d'abord le produit, puis le champ.
+
+\`\`\`python-run
 produits = {
     "ordinateur1": {"prix": 1000, "note": 4.5},
     "tablette":    {"prix": 500,  "note": 4.2},
 }
-for nom, infos in produits.items():
-    ratio = infos["note"] / infos["prix"]     # accès en deux temps
+print(produits["tablette"]["prix"])          # 500
+
+for nom, infos in produits.items():          # infos est le dictionnaire interne
+    ratio = infos["note"] / infos["prix"]
+    print(f"{nom:<12} ratio = {ratio:.4f}")
 \`\`\`
 
-Pour garder **le meilleur**, on mémorise la meilleure valeur rencontrée (\`float("-inf")\` au départ) **et** la clé correspondante.
-Avec \`>\` strict, en cas d'égalité on garde le **premier** rencontré.
+Combiné à la section 4, c'est exactement l'exercice du meilleur produit : calculer le ratio de chaque produit et garder le nom du meilleur.
 
-## Trier un dictionnaire
+> **À pratiquer →** [Meilleur rapport qualité/prix](exo:meilleur-produit)
 
-Un dictionnaire ne se trie pas directement : on trie une **liste** construite à partir de lui.
+## 6. Les ensembles (\`set\`)
 
-- \`liste.sort()\` trie **en place** et renvoie \`None\` ; \`sorted(it)\` renvoie une **nouvelle** liste.
-- Une liste de **tuples** est triée sur le 1er élément, puis le 2e en cas d'égalité…
-  D'où l'astuce du TD2 : construire des couples **(note, nom)** puis trier.
-- Plus direct : \`sorted(notes, key=lambda nom: notes[nom], reverse=True)\` (le tri Python est **stable**).
+Un ensemble est une collection **sans doublon** et **sans ordre**. Comme les clés d'un dictionnaire, ses éléments doivent être immuables, et \`x in e\` coûte $O(1)$.
+
+\`\`\`python-run
+e = {1, 2, 3, 2}          # le doublon disparaît
+print(e, len(e))          # {1, 2, 3} 3
+
+vide = set()              # ATTENTION : {} est un dictionnaire vide !
+print(type({}), type(vide))
+
+vide.add(8)               # ajout (sans effet si déjà présent)
+vide.add(8)
+print(vide)               # {8}
+
+e1 = {1, 2, 3, 8}
+e2 = {3, 4, 5, 6}
+print(e1 | e2)            # union : les éléments de e1 OU de e2 → nouvel ensemble
+print(e1, e2)             # e1 et e2 ne sont pas modifiés
+\`\`\`
+
+Pour **construire un ensemble résultat**, on applique le schéma canonique avec \`res = set()\` et \`res.add(x)\` :
+
+\`\`\`python-run
+def cles(d, v):
+    res = set()
+    for k, val in d.items():
+        if val == v:
+            res.add(k)
+    return res
+
+print(cles({"a": 2, "b": 1, "c": 2}, 2))     # {'a', 'c'} (ordre d'affichage quelconque)
+\`\`\`
+
+> **À pratiquer →** [Fusion d'ensembles avec filtrage](exo:filtrer-paires) · [Caractères les plus fréquents](exo:plus-frequent) (\`cles\`)
+
+## 7. Trier à partir d'un dictionnaire
+
+Un dictionnaire ne se trie pas : on trie une **liste** construite à partir de lui.
+
+**\`sort\` ou \`sorted\` ?** \`liste.sort()\` trie **en place** et renvoie \`None\` ; \`sorted(x)\` renvoie une **nouvelle liste** et accepte n'importe quel itérable (y compris un dictionnaire : on obtient ses clés triées).
+
+**Trier des couples.** Python compare deux tuples **élément par élément** : d'abord le 1er, puis le 2e en cas d'égalité. D'où l'astuce du TD2 :
+construire des couples **(note, nom)** — la note en premier, puisque c'est elle qui décide — puis trier, puis ne garder que les noms.
 
 \`\`\`python-run
 notes = {"Alice": 15, "Bob": 12, "Charlie": 9, "Dan": 12}
-couples = [(note, nom) for nom, note in notes.items()]
+
+couples = []
+for nom, note in notes.items():
+    couples.append((note, nom))       # (note, nom) : on trie d'abord sur la note
 couples.sort()
-print(couples)
-print([nom for note, nom in couples])
-print(sorted(notes, key=lambda nom: notes[nom], reverse=True))
+print(couples)                        # Bob avant Dan : départage par le nom
+
+noms = []
+for note, nom in couples:
+    noms.append(nom)
+print(noms)                           # de la plus basse à la plus haute note
 \`\`\`
+
+**Ordre décroissant, mais noms dans l'ordre alphabétique en cas d'égalité ?** \`reverse=True\` inverserait **aussi** l'ordre des noms.
+L'astuce : trier des couples **(-valeur, nom)** dans l'ordre croissant. Les plus grandes valeurs passent devant, et à valeur égale les noms restent alphabétiques.
+
+\`\`\`python-run
+absences = {"Zoé": 2, "Bob": 3, "Ana": 2}
+couples = [(-nb, nom) for nom, nb in absences.items()]
+couples.sort()
+print(couples)                        # [(-3, 'Bob'), (-2, 'Ana'), (-2, 'Zoé')]
+print([nom for _, nom in couples])    # ['Bob', 'Ana', 'Zoé']
+\`\`\`
+
+**Trier avec \`key\`.** Plutôt que de construire des couples, on peut dire à \`sort\` **sur quoi** comparer, avec une petite fonction anonyme \`lambda\` :
+\`lambda nom: notes[nom]\` est une fonction qui, à un nom, associe sa note.
+
+\`\`\`python-run
+notes = {"Alice": 15, "Bob": 12, "Charlie": 9}
+noms = list(notes.keys())
+noms.sort(key=lambda nom: notes[nom], reverse=True)   # compare les notes, pas les noms
+print(noms)                                            # ['Alice', 'Bob', 'Charlie']
+\`\`\`
+
+> **À pratiquer →** [Trier les élèves selon leurs notes](exo:trier-notes) · [Statistiques et tri des absences](exo:statistiques-absences) (question 3)
+
+## 8. Décomposer en petites fonctions testables (TD5)
+
+Face à un problème comme « l'ensemble des caractères les plus fréquents », on écrit **une fonction par étape**, que l'on teste séparément,
+puis une dernière fonction qui les **enchaîne** :
+
+\`\`\`
+plusfrequent(s)  =  cles( d , maxival(d) )   avec   d = diccocc(s)
+                         │         │                     └─ section 3 : compter
+                         │         └─ section 4 : valeur maximale (None si vide)
+                         └─ section 6 : ensemble des clés ayant cette valeur
+\`\`\`
+
+Même idée dans le registre d'absences : \`repartition_absences\` et \`tri\` **réutilisent** \`compte_absences\` au lieu de recompter.
+Avant d'assembler, pensez au **cas vide** : que renvoie chaque brique pour \`""\` ou \`{}\` ?
+
+> **À pratiquer →** [Caractères les plus fréquents](exo:plus-frequent) · [Statistiques et tri des absences](exo:statistiques-absences)
 `,
     cheatSheetTable: {
-      caption: "Complexités moyennes (n = taille de la structure)",
-      headers: ["Opération", "list", "set / dict", "Remarque"],
+      caption: "Dictionnaires et ensembles — ce que demandent les exercices",
+      headers: ["Écriture", "Rôle", "Coût moyen"],
       rows: [
-        ["x in c", "O(n)", "O(1)", "raison n°1 d'utiliser un set"],
-        ["ajout", "append O(1)", "add / d[k]=v O(1)", ""],
-        ["suppression", "remove O(n)", "discard / pop O(1)", ""],
-        ["d.get(k, defaut)", "—", "O(1)", "pas de KeyError"],
-        ["union a | b", "—", "O(|a| + |b|)", "nouvel ensemble"],
-        ["sorted(c)", "O(n log n)", "O(n log n)", "renvoie toujours une liste"],
-        ["max(d.values())", "—", "O(n)", "ValueError si vide"],
-        ["compter les occurrences", "O(n²) avec count", "O(n) avec dict", "schéma canonique"],
+        ["d = {} / d = {\"a\": 1}", "dictionnaire vide / avec une paire", "—"],
+        ["d[k] / d[k] = v", "lire (KeyError si absente) / ajouter ou modifier", "O(1)"],
+        ["k in d", "la clé k existe-t-elle ?", "O(1)"],
+        ["d.get(k, 0)", "valeur de k, ou 0 si absente", "O(1)"],
+        ["d[x] = d.get(x, 0) + 1", "compter une occurrence de x", "O(1)"],
+        ["for k, v in d.items():", "parcourir clés et valeurs", "O(n)"],
+        ["d.keys() / d.values()", "les clés / les valeurs", "—"],
+        ["max(d.values())", "plus grande valeur (ValueError si vide)", "O(n)"],
+        ["float(\"-inf\")", "valeur initiale d'une recherche de maximum", "—"],
+        ["e = set() / e.add(x)", "ensemble vide / ajout", "O(1)"],
+        ["e1 | e2", "union (nouvel ensemble)", "O(|e1| + |e2|)"],
+        ["l.sort() / sorted(l)", "tri en place (renvoie None) / nouvelle liste", "O(n log n)"],
+        ["[(v, k) for k, v in d.items()]", "couples à trier selon la valeur", "O(n)"],
+        ["l.sort(key=lambda k: d[k], reverse=True)", "trier des clés selon leur valeur, décroissant", "O(n log n)"],
       ],
     },
     memoryNote: md`
-**Table de hachage (schéma simplifié)** — \`d = {"Bob": 12, "Alice": 15}\` :
+**Pourquoi \`d[k]\` et \`x in e\` sont en $O(1)$ : la table de hachage.** \`d = {"Bob": 12, "Alice": 15}\` :
 
 \`\`\`
  hash("Bob")   % 8 = 3  ──►  case 3 : ("Bob", 12)
@@ -98,11 +269,16 @@ print(sorted(notes, key=lambda nom: notes[nom], reverse=True))
  d["Alice"] : on recalcule le hash → case 6 → réponse immédiate, sans parcourir.
 \`\`\`
 
+C'est pour cela que les clés doivent être **immuables** : si une clé changeait, son hash changerait et on ne la retrouverait plus.
+Et c'est ce qui rend le comptage en $O(n)$ possible, là où \`x in liste\` ou \`liste.count(x)\` coûtent $O(n)$ **à chaque fois**.
+
 **Pièges classiques :**
-- \`d[k] += 1\` sur une clé absente → \`KeyError\` : utiliser \`d.get(k, 0) + 1\`.
-- \`{}\` est un dict vide ; l'ensemble vide est \`set()\`.
-- \`max(d.values())\` sur un dict vide → \`ValueError\`.
-- Ne pas **ajouter/supprimer** de clés pendant qu'on parcourt un dict (RuntimeError) — modifier les valeurs est permis.
+- \`d[k] += 1\` sur une clé absente → \`KeyError\` : écrire \`d[k] = d.get(k, 0) + 1\`.
+- \`{}\` est un dictionnaire vide ; l'ensemble vide s'écrit \`set()\` (et s'affiche \`set()\`).
+- \`max(d.values())\` sur un dictionnaire vide → \`ValueError\` : tester \`len(d) == 0\` avant.
+- Initialiser un maximum à \`0\` au lieu de \`float("-inf")\` : faux dès que toutes les valeurs sont \`<= 0\`.
+- \`l = l.sort()\` met \`None\` dans \`l\`.
+- \`reverse=True\` inverse **aussi** l'ordre des ex aequo : pour « décroissant puis alphabétique », trier \`(-valeur, nom)\`.
 - L'ordre d'affichage d'un \`set\` n'est pas garanti : ne jamais en dépendre.
 `,
     interactiveExampleCode: md`
@@ -137,10 +313,10 @@ for x in [2, 5, 2, 7, 5]:
         explanation: md`\`get(x, 0)\` renvoie 0 pour une clé absente : 2 et 5 apparaissent deux fois, 7 une fois. Complexité $O(n)$.`,
       },
       {
-        question: md`Que renvoie \`filtrer_paires(set(), set())\` si la fonction fait \`return {x for x in e1 | e2 if x % 2 == 0}\` ?`,
-        options: ["{}", "set()", "None", "Erreur"],
-        correctIndex: 1,
-        explanation: md`L'union est vide, donc la compréhension produit un **ensemble** vide, qui s'affiche \`set()\` (\`{}\` serait un dict).`,
+        question: md`On cherche le produit de meilleur ratio avec \`meilleur_ratio = 0\` au départ. Que renvoie la fonction si **toutes les notes valent 0** ?`,
+        options: ["Le premier produit", "Le dernier produit", "None", "ZeroDivisionError"],
+        correctIndex: 2,
+        explanation: md`Tous les ratios valent 0 et \`0 > 0\` est faux : la condition n'est jamais vraie, \`meilleur_nom\` reste \`None\`. D'où l'initialisation à \`float("-inf")\`.`,
       },
       {
         question: md`\`couples = [(12, "Bob"), (9, "Charlie"), (12, "Alice")]\` puis \`couples.sort()\`. Résultat ?`,

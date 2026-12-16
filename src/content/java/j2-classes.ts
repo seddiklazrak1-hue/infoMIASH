@@ -283,54 +283,105 @@ const mod: Module = {
   tagline: "TD 1, TD 3 Ex. 2, TD 7 Ex. 1 : Voiture, Lampe/Interrupteur, Bibliotheque/Livre à déboguer, CompteBancaire encapsulé.",
   lesson: {
     summaryMarkdown: md`
-## Classe, objet, instance
+Ce chapitre couvre les TD 1, 3 et 7 : écrire une classe, créer des objets, relier deux objets, protéger les données (encapsulation)
+et gérer un tableau d'objets. Les quatre exercices reprennent les sections une à une.
+
+## 1. Classe, objet, instance
 
 Une **classe** est un modèle : elle déclare des **attributs** (l'état) et des **méthodes** (le comportement).
 Un **objet** est une **instance** de la classe, créée avec \`new\`, qui possède ses propres valeurs d'attributs.
 
 \`\`\`java-run
 public class Voiture {
-    // attributs
+    // 1) attributs : un exemplaire par objet
     private String marque;
-    private String carburant;
     private int annee;
     private int places;
 
-    // constructeur : même nom que la classe, pas de type de retour
-    public Voiture(String marque, String carburant, int annee, int places) {
+    // 2) constructeur : même nom que la classe, PAS de type de retour
+    public Voiture(String marque, int annee, int places) {
         this.marque = marque;          // this.marque = l'attribut ; marque = le paramètre
-        this.carburant = carburant;
         this.annee = annee;
         this.places = places;
     }
 
-    // surcharge : un 2e constructeur avec d'autres paramètres
-    public Voiture(String marque) {
-        this(marque, "essence", 2024, 5);   // appelle le constructeur complet
+    // 3) méthodes d'instance : elles lisent les attributs de L'OBJET sur lequel on les appelle
+    public String decrire() {
+        return marque + " (" + annee + ") - " + places + " places";
     }
 
-    public String decrire() {
-        return marque + " (" + carburant + ", " + annee + ") - " + places + " places";
+    public int age(int anneeCourante) {    // une méthode peut aussi recevoir des paramètres
+        return anneeCourante - annee;
+    }
+
+    public String getMarque() {            // getter : lecture contrôlée d'un attribut privé
+        return marque;
     }
 
     @Override
-    public String toString() {        // utilisé par println et la concaténation
-        return "Voiture[" + marque + "]";
+    public String toString() {             // utilisé par println et par la concaténation
+        return "Voiture " + marque;
     }
 
     public static void main(String[] args) {
-        Voiture v = new Voiture("Peugeot 208", "hybride", 2019, 5);   // instance principale
+        Voiture v = new Voiture("Peugeot 208", 2019, 5);   // new appelle le constructeur
+        Voiture w = new Voiture("Clio", 2022, 5);          // un 2e objet, indépendant
         System.out.println(v.decrire());
-        System.out.println(v);
-        System.out.println(new Voiture("Clio").decrire());
+        System.out.println(w.age(2026));
+        System.out.println(v);                              // appelle v.toString()
     }
 }
 \`\`\`
 
-## Encapsulation (TD 7)
+- \`this\` désigne l'objet en cours ; on l'écrit quand un paramètre porte le même nom qu'un attribut.
+- Sans \`toString\`, \`println(v)\` afficherait quelque chose comme \`Voiture@1b6d3586\`. \`@Override\` signale qu'on **redéfinit** une méthode existante.
 
-On déclare les attributs **\`private\`** et on n'y accède que par des méthodes **\`public\`** : *getters*, *setters*, et surtout des méthodes **métier** qui vérifient les règles
-(un solde ne devient pas négatif par une affectation directe).
+> **À pratiquer →** [Classe Voiture](exo:classe-voiture)
+
+## 2. Deux classes qui collaborent
+
+Un fichier peut contenir **plusieurs classes**, mais **une seule \`public\`** (celle qui donne son nom au fichier).
+Un attribut peut désigner **un autre objet** : l'interrupteur « connaît » sa lampe et la commande en appelant ses méthodes.
+
+\`\`\`java-run
+class Lampe {
+    private boolean allumee = false;
+    public void setAllumee(boolean allumee) { this.allumee = allumee; }
+    public boolean estAllumee() { return allumee; }
+}
+
+public class Interrupteur {
+    private boolean etat = false;
+    private Lampe lampe;                    // référence vers un objet Lampe
+
+    public Interrupteur(Lampe lampe) {
+        this.lampe = lampe;
+    }
+
+    public void actionner() {
+        etat = !etat;                       // ! inverse un booléen : bascule
+        lampe.setAllumee(etat);             // on agit sur l'autre objet
+    }
+
+    public static void main(String[] args) {
+        Lampe l = new Lampe();
+        Interrupteur i = new Interrupteur(l);
+        i.actionner();
+        System.out.println(l.estAllumee() ? "allumée" : "éteinte");
+        i.actionner();
+        System.out.println(l.estAllumee() ? "allumée" : "éteinte");
+    }
+}
+\`\`\`
+
+L'interrupteur et \`main\` désignent **le même** objet lampe : ce que fait \`actionner()\` est visible depuis \`l\`.
+
+> **À pratiquer →** [Lampe et Interrupteur](exo:lampe-interrupteur)
+
+## 3. Encapsulation : protéger l'état (TD 7)
+
+On déclare les attributs **\`private\`** : seules les méthodes de la classe y touchent. Le reste du programme passe par des méthodes **\`public\`**
+qui **vérifient les règles** (un solde ne devient pas négatif par une affectation directe).
 
 | Modificateur | Classe | Paquetage | Sous-classe | Partout |
 |---|---|---|---|---|
@@ -339,32 +390,94 @@ On déclare les attributs **\`private\`** et on n'y accède que par des méthode
 | \`protected\` | ✔ | ✔ | ✔ | |
 | \`public\` | ✔ | ✔ | ✔ | ✔ |
 
-- \`static\` : appartient à la **classe** (partagé par toutes les instances), s'appelle \`Classe.methode()\`.
-- \`final\` : ne peut plus être modifié (constante \`static final\`).
+Une méthode métier a deux façons de **refuser** une opération invalide :
+- **renvoyer un booléen** : \`retirer\` renvoie \`false\` et ne change rien (l'appelant teste le résultat) ;
+- **lever une exception** : \`throw new IllegalArgumentException("message");\` interrompt la méthode, comme \`raise\` en Python.
 
-## Un tableau d'objets de capacité fixe
+\`\`\`java-run
+public class Compte {
+    private double solde;
 
-\`Livre[] livres = new Livre[capacite];\` crée un tableau de **références nulles** ; un compteur \`nombreLivres\` indique combien de cases sont remplies.
-On parcourt de \`0\` à \`nombreLivres - 1\` (et non \`livres.length\`, sinon \`NullPointerException\`).
+    public void deposer(double montant) {
+        if (montant <= 0) {
+            throw new IllegalArgumentException("Montant invalide : " + montant);
+        }
+        solde += montant;
+    }
 
-## Comparer des chaînes
+    public boolean retirer(double montant) {
+        if (montant <= 0 || montant > solde) {
+            return false;                       // refus silencieux, solde inchangé
+        }
+        solde -= montant;
+        return true;
+    }
 
-\`==\` compare des **références** ; \`equals\` compare le **contenu** ; \`equalsIgnoreCase\` ignore la casse (recherche de titre).
+    public static void main(String[] args) {
+        Compte c = new Compte();
+        c.deposer(100);
+        System.out.println(c.retirer(30) + " " + c.retirer(500) + " " + c.solde);
+        try {
+            c.deposer(-5);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Refusé : " + e.getMessage());
+        }
+    }
+}
+\`\`\`
+
+(\`c.solde\` est accessible ici parce que \`main\` est **dans** la classe ; depuis une autre classe, ce serait une erreur de compilation.)
+
+> **À pratiquer →** [Compte bancaire encapsulé](exo:compte-bancaire)
+
+## 4. Un tableau d'objets de capacité fixe
+
+\`Livre[] livres = new Livre[capacite];\` crée un tableau de **références nulles** : aucune case ne contient encore de livre.
+Un compteur \`nombreLivres\` indique combien de cases sont remplies ; on ajoute **à l'indice \`nombreLivres\`** puis on l'incrémente.
+
+\`\`\`
+capacite = 4, après deux ajouts :
+livres ──► [ Livre"1984" | Livre"L'Étranger" | null | null ]      nombreLivres = 2
+\`\`\`
+
+- Ajouter : refuser si \`nombreLivres == livres.length\` (tableau plein).
+- Parcourir : de \`0\` à \`nombreLivres - 1\`, **pas** jusqu'à \`livres.length\` (sinon on appelle une méthode sur \`null\` → \`NullPointerException\`).
+- Rechercher : comparer les titres avec \`equalsIgnoreCase\` (ignore la casse) et renvoyer **\`null\`** si rien n'est trouvé.
+- Compter : un compteur local incrémenté quand la condition est vraie (\`if (livres[i].isDisponible()) compte++;\`).
+
+> **À pratiquer →** [Bibliotheque & Livre : déboguer et compléter](exo:bibliotheque-debug)
+
+## 5. Lire les erreurs de compilation (TD 3)
+
+Le TD 3 fournit un code qui **ne compile pas**. Méthode : lire la **première** erreur (fichier, ligne, message), la corriger, recompiler.
+
+| Message de \`javac\` | Cause habituelle |
+|---|---|
+| \`invalid method declaration; return type required\` | constructeur dont le nom diffère de la classe (\`bibliotheque\` ≠ \`Bibliotheque\`) |
+| \`cannot find symbol\` | faute de frappe ou de casse (\`Retourner()\` vs \`retourner()\`), variable non déclarée, \`new\` oublié |
+| \`incompatible types: String cannot be converted to int\` | attribut déclaré avec le mauvais type |
+| \`<identifier> expected\` | nom manquant (\`public static void (String[] args)\`) |
+| \`missing return statement\` | une branche d'une méthode non \`void\` ne renvoie rien |
+
+> **À pratiquer →** [Bibliotheque & Livre : déboguer et compléter](exo:bibliotheque-debug)
 `,
     cheatSheetTable: {
       caption: "Anatomie d'une classe",
       headers: ["Élément", "Syntaxe", "Remarque"],
       rows: [
         ["Attribut", "private String marque;", "un par objet"],
-        ["Constante", "public static final int MAX = 10;", "une seule, partagée"],
         ["Constructeur", "public Voiture(String m) { this.marque = m; }", "pas de type de retour"],
-        ["Surcharge", "public Voiture() { this(\"?\"); }", "même nom, paramètres différents"],
-        ["Getter", "public String getMarque() { return marque; }", "lecture contrôlée"],
-        ["Setter", "public void setPlaces(int p) { if (p > 0) places = p; }", "écriture contrôlée"],
-        ["Méthode d'instance", "v.decrire()", "agit sur l'objet v"],
-        ["Méthode de classe", "Math.sqrt(2) / Voiture.compter()", "static"],
-        ["toString", "@Override public String toString()", "affichage par println"],
         ["Instanciation", "Voiture v = new Voiture(...);", "v est une référence"],
+        ["Méthode d'instance", "v.decrire()", "agit sur l'objet v"],
+        ["Getter", "public String getMarque() { return marque; }", "lecture contrôlée"],
+        ["Setter", "public void setAllumee(boolean a) { allumee = a; }", "écriture contrôlée"],
+        ["toString", "@Override public String toString()", "affichage par println"],
+        ["Attribut objet", "private Lampe lampe;", "l'objet en connaît un autre"],
+        ["Bascule", "etat = !etat;", "inverser un booléen"],
+        ["Refus (booléen)", "if (...) return false;", "l'appelant teste le résultat"],
+        ["Refus (exception)", "throw new IllegalArgumentException(\"...\");", "interrompt la méthode"],
+        ["Tableau d'objets", "Livre[] t = new Livre[n];", "n références null au départ"],
+        ["Comparer des titres", "a.equalsIgnoreCase(b)", "contenu, sans tenir compte de la casse"],
       ],
     },
     memoryNote: md`
