@@ -46,11 +46,25 @@ async function build(): Promise<string> {
   // Reste d'un déploiement interrompu avant la fin.
   await Sandbox.get({ name, resume: false }).then((s) => s.delete()).catch(() => {});
   const box = await Sandbox.create({ name, image: "vercel/sandbox/node:24", persistent: false, timeout: 600_000, resources: { vcpus: 2 } });
-  const sh = async (label: string, script: string, env: Record<string, string> = {}) => {
+  // Commande détachée, sortie diffusée en direct dans le journal de build, arrêt forcé après `limit` ms :
+  // un blocage doit faire échouer le déploiement avec des explications, pas le laisser tourner.
+  const sh = async (label: string, script: string, env: Record<string, string> = {}, limit = 240_000) => {
     console.log(`prepare-sandbox : ${label}…`);
-    const r = await box.runCommand({ cmd: "bash", args: ["-c", script], sudo: true, env, timeoutMs: 300_000 });
-    const out = `${await r.stdout()}\n${await r.stderr()}`;
-    if (r.exitCode !== 0) throw new Error(`${label} a échoué :\n${out.slice(-4000)}`);
+    const cmd = await box.runCommand({ cmd: "bash", args: ["-c", script], sudo: true, env, detached: true });
+    const stop = new AbortController();
+    const timer = setTimeout(() => { console.log(`prepare-sandbox : ${label} dépasse ${limit / 1000} s, arrêt.`); stop.abort(); cmd.kill("SIGKILL").catch(() => {}); }, limit);
+    let out = "";
+    try {
+      for await (const line of cmd.logs({ signal: stop.signal })) {
+        out += line.data;
+        if (label !== "installation de Java et Python") process.stdout.write(line.data);
+      }
+    } catch {
+      /* interrompu par le délai */
+    }
+    const r = await cmd.wait({ signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+    clearTimeout(timer);
+    if (!r || r.exitCode !== 0) throw new Error(`${label} a échoué (code ${r?.exitCode ?? "inconnu"}) :\n${out.slice(-4000)}`);
     return out;
   };
   try {
@@ -58,7 +72,7 @@ async function build(): Promise<string> {
     await box.writeFiles(files.map((f) => ({ path: `/tmp/rc/${f.path}`, content: f.content })));
     await sh("copie du harnais", `mkdir -p ${DIR} && cp -r /tmp/rc/. ${DIR}/ && mkdir -p ${DIR}/tmp && chown -R root:root ${DIR} && chmod -R go-w,a+rX ${DIR} && rm -rf /tmp/rc`);
     await box.update({ networkPolicy: "deny-all" });
-    console.log(await sh("contrôle de l'isolation", `cd ${DIR} && node runner/check.ts --jetable`, ENV));
+    await sh("contrôle de l'isolation", `cd ${DIR} && node runner/check.ts --jetable 2>&1`, ENV, 270_000);
     const snapshot = await box.snapshot({ expiration: 0 });
     return snapshot.snapshotId;
   } catch (e) {
